@@ -72,12 +72,12 @@ export function LibraryPicker({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Поиск по названию или описанию"
-          className="min-w-[200px] flex-1 rounded-xl border border-line bg-white px-3 py-2.5"
+          className="min-w-[200px] flex-1 rounded-xl border border-line bg-card px-3 py-2.5"
         />
         <select
           value={kind}
           onChange={(e) => setKind(e.target.value)}
-          className="rounded-xl border border-line bg-white px-3 py-2.5"
+          className="rounded-xl border border-line bg-card px-3 py-2.5"
         >
           <option value="">Все типы</option>
           {LIBRARY_KINDS.map((k) => (
@@ -116,7 +116,7 @@ export function LibraryPicker({
                   type="button"
                   onClick={() => toggle(item)}
                   className={`overflow-hidden rounded-xl border text-left ${
-                    on ? "border-gold ring-2 ring-gold" : "border-line bg-white"
+                    on ? "border-gold ring-2 ring-gold" : "border-line bg-card"
                   }`}
                 >
                   <LibraryThumb item={item} className="h-24 w-full" />

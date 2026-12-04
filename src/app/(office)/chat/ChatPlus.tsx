@@ -114,7 +114,7 @@ function Choice({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-start gap-3 rounded-2xl border border-line bg-white p-3 text-left hover:border-gold"
+      className="flex items-start gap-3 rounded-2xl border border-line bg-card p-3 text-left hover:border-gold"
     >
       <span className="mt-0.5 text-navy">{icon}</span>
       <span>
@@ -211,7 +211,7 @@ function AskForm({
       </Field>
       <div>
         <p className="mb-1 text-sm font-semibold text-navy">У кого собрать</p>
-        <div className="max-h-40 space-y-1 overflow-auto rounded-xl border border-line bg-white p-2">
+        <div className="max-h-40 space-y-1 overflow-auto rounded-xl border border-line bg-card p-2">
           {others.map((m) => (
             <label key={m.id} className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-paper">
               <input type="checkbox" checked={ids.includes(m.id)} onChange={() => toggle(m.id)} />
@@ -311,15 +311,15 @@ function TaskForm({
         </Select>
       </Field>
       <div className="grid grid-cols-3 gap-2">
-        <label className={`rounded-xl border px-2 py-2 text-center text-sm ${kind === "task" ? "border-gold bg-[#fff8ec]" : "border-line bg-white"}`}>
+        <label className={`rounded-xl border px-2 py-2 text-center text-sm ${kind === "task" ? "border-gold bg-[var(--gold-bg)]" : "border-line bg-card"}`}>
           <input type="radio" className="sr-only" checked={kind === "task"} onChange={() => setKind("task")} />
           Новая задача
         </label>
-        <label className={`rounded-xl border px-2 py-2 text-center text-sm ${kind === "epic" ? "border-gold bg-[#fff8ec]" : "border-line bg-white"}`}>
+        <label className={`rounded-xl border px-2 py-2 text-center text-sm ${kind === "epic" ? "border-gold bg-[var(--gold-bg)]" : "border-line bg-card"}`}>
           <input type="radio" className="sr-only" checked={kind === "epic"} onChange={() => setKind("epic")} />
           Крупное
         </label>
-        <label className={`rounded-xl border px-2 py-2 text-center text-sm ${kind === "sub" ? "border-gold bg-[#fff8ec]" : "border-line bg-white"}`}>
+        <label className={`rounded-xl border px-2 py-2 text-center text-sm ${kind === "sub" ? "border-gold bg-[var(--gold-bg)]" : "border-line bg-card"}`}>
           <input
             type="radio"
             className="sr-only"

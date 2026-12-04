@@ -26,13 +26,27 @@ export function normalizeUrl(raw: string): string {
   return trimmed;
 }
 
+/** P1: только http(s): — всё остальное (javascript:, data:, vbscript:, file: …) → "" */
+export function safeHttpUrl(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const v = raw.trim();
+  if (!v || v.length > 2048) return "";
+  try {
+    const u = new URL(v);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return u.href;
+  } catch {
+    return "";
+  }
+}
+
 export function extractUrls(text: string): string[] {
   if (!text) return [];
   const found = text.match(URL_RE) || [];
   const out: string[] = [];
   const seen = new Set<string>();
   for (const raw of found) {
-    const href = normalizeUrl(raw);
+    const href = safeHttpUrl(normalizeUrl(raw));
     if (!href || seen.has(href)) continue;
     seen.add(href);
     out.push(href);
@@ -64,7 +78,9 @@ export function splitMessageText(text: string): TextPart[] {
   while ((m = re.exec(text))) {
     if (m.index > last) parts.push(...splitMentions(text.slice(last, m.index)));
     const raw = m[0];
-    parts.push({ t: "url", value: raw, href: normalizeUrl(raw) });
+    const href = safeHttpUrl(normalizeUrl(raw));
+    if (href) parts.push({ t: "url", value: raw, href });
+    else parts.push(...splitMentions(raw));
     last = m.index + raw.length;
   }
   if (last < text.length) parts.push(...splitMentions(text.slice(last)));

@@ -1,0 +1,53 @@
+{
+  "name": "@videal-doc/canvas-fonts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted шрифты «Холста» CRM Видеал.Док: Inter, Roboto, PT Sans, PT Serif, Montserrat (+ DejaVu Sans) — WOFF2 для браузера, TTF для resvg/PDF",
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSES.md",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "fonts.json",
+    "fonts.css",
+    "ttf",
+    "woff2",
+    "licenses",
+    "README.md",
+    "LICENSES.md",
+    "CHANGELOG.md",
+    "scripts/build.py"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./fonts.json": "./fonts.json",
+    "./fonts.css": "./fonts.css",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "python3 scripts/build.py",
+    "test": "vitest run",
+    "check": "vitest run && node -e \"import('./index.js').then(m=>{const t=m.manifest().totals;if(t.ttfBytes>12*1048576||t.woff2Bytes>5*1048576)process.exit(1);console.log('budget ok',t)})\""
+  },
+  "devDependencies": {
+    "@videal-doc/canvas-export-import": "file:../export-import",
+    "playwright-core": "^1.65.0",
+    "pngjs": "^7.0.0",
+    "vitest": "^5.1.0"
+  },
+  "peerDependencies": {
+    "@videal-doc/canvas-export-import": ">=0.1.4"
+  },
+  "peerDependenciesMeta": {
+    "@videal-doc/canvas-export-import": {
+      "optional": true
+    }
+  }
+}

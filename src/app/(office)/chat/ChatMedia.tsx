@@ -1,8 +1,9 @@
 "use client";
 
+import { isInlineSafeMime, isSvgName } from "@/lib/chat-inline-mime";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Link2, Mic } from "lucide-react";
-import { formatFileSize, formatVoiceTime, type MediaItem, type MediaTab } from "@/lib/chat-media";
+import { formatFileSize, formatVoiceTime, safeHttpUrl, type MediaItem, type MediaTab } from "@/lib/chat-media";
 import { VoicePlayer } from "./VoicePlayer";
 import { GlbPreview } from "@/components/ModelPreview";
 
@@ -98,7 +99,7 @@ export function ChatMedia({
         {!items.length && !busy ? <p className="py-6 text-center text-sm text-muted">Пока пусто</p> : null}
         {tab === "media" ? (
           <div className="grid grid-cols-3 gap-1">
-            {items.map((it) => {
+            {items.filter((it) => isInlineSafeMime(it.mime) && !isSvgName(it.name)).map((it) => {
               const src = `/api/chat/blobs/${it.blobId}`;
               const video = (it.mime || "").startsWith("video/");
               return (
@@ -145,9 +146,9 @@ export function ChatMedia({
         ) : null}
         {tab === "links" ? (
           <ul className="space-y-1">
-            {items.map((it) => (
+            {items.filter((it) => safeHttpUrl(it.url)).map((it) => (
               <li key={it.id} className="rounded-xl px-2 py-2 hover:bg-paper">
-                <a href={it.url} target="_blank" rel="noreferrer" className="flex items-start gap-2">
+                <a href={safeHttpUrl(it.url)} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2">
                   <Link2 size={16} className="mt-0.5 text-navy" />
                   <span className="min-w-0 flex-1">
                     <span className="block break-all text-sm font-semibold text-navy">{it.url}</span>
@@ -164,7 +165,7 @@ export function ChatMedia({
         {tab === "voices" ? (
           <ul className="space-y-3">
             {items.map((it) => (
-              <li key={it.id} className="rounded-xl border border-line bg-white p-2">
+              <li key={it.id} className="rounded-xl border border-line bg-card p-2">
                 <p className="mb-1 flex items-center gap-1 text-[11px] text-muted">
                   <Mic size={12} /> {it.authorName}
                   {it.durationMs ? ` · ${formatVoiceTime(it.durationMs)}` : ""}

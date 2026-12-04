@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { officeYmd, utcMonthDay } from "@/lib/dates";
 import { fullName } from "@/lib/names";
 import { CalendarBoard } from "./CalendarBoard";
+import { refreshHolidays, holidaysBetween } from "@/lib/holidays";
 
 export default async function CalendarPage() {
   const user = await requireUser();
@@ -82,6 +83,9 @@ export default async function CalendarPage() {
     });
   }
 
+  await refreshHolidays();
+  const holidays = holidaysBetween(`${year - 1}-01-01`, `${year + 1}-12-31`).map((h) => ({ ymd: h.ymd, title: h.title, kind: h.kind, dayOff: h.dayOff }));
+
   return (
     <div>
       <PageHeader
@@ -93,6 +97,7 @@ export default async function CalendarPage() {
         departments={departments}
         meId={user.id}
         overlays={overlays}
+        holidays={holidays}
       />
     </div>
   );

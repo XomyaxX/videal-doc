@@ -68,7 +68,7 @@ export function LibraryThumb({ item, className = "" }: { item: LibraryCard; clas
   const [broken, setBroken] = useState(false);
   if (item.isFolder || item.kind === "folder") {
     return (
-      <div className={`flex items-center justify-center bg-gradient-to-b from-[#f4ece0] to-[#e4d8c4] ${className}`}>
+      <div className={`flex items-center justify-center bg-gradient-to-b from-[var(--paper)] to-[var(--paper-2)] ${className}`}>
         <FolderGlyph />
       </div>
     );
@@ -100,7 +100,7 @@ export function LibraryThumb({ item, className = "" }: { item: LibraryCard; clas
   const ext = (item.originalName || "").split(".").pop()?.toLowerCase() || "";
   const show = ext && ext.length <= 5 && ext !== item.originalName.toLowerCase() ? ext : "";
   return (
-    <div className={`flex items-center justify-center bg-[#ece7de] ${className}`}>
+    <div className={`flex items-center justify-center bg-[var(--paper-2)] ${className}`}>
       <FileGlyph ext={show} />
     </div>
   );
@@ -123,13 +123,13 @@ function FileView({ file, allowDownload }: { file: LibraryFileCard; allowDownloa
       return (
         <div className="space-y-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={file.thumbUrl} alt={file.originalName} className="max-h-[85vh] w-full rounded-xl bg-white object-contain" />
+          <img src={file.thumbUrl} alt={file.originalName} className="max-h-[85vh] w-full rounded-xl bg-card object-contain" />
           <p className="text-center text-sm text-muted">Скачивание закрыто</p>
         </div>
       );
     }
     return (
-      <div className="rounded-xl border border-dashed border-line bg-white px-6 py-12 text-center">
+      <div className="rounded-xl border border-dashed border-line bg-card px-6 py-12 text-center">
         <p className="font-serif text-xl text-navy">Скачивание закрыто</p>
       </div>
     );
@@ -138,13 +138,13 @@ function FileView({ file, allowDownload }: { file: LibraryFileCard; allowDownloa
     const src = rasterNeedsThumb(file) ? file.thumbUrl || file.fileUrl : file.fileUrl;
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={file.originalName} className="max-h-[85vh] w-full rounded-xl bg-white object-contain" />
+      <img src={src} alt={file.originalName} className="max-h-[85vh] w-full rounded-xl bg-card object-contain" />
     );
   }
   if (file.preview === "pdf") {
     return (
       <div className="space-y-3">
-        <iframe title={file.originalName} src={file.fileUrl} className="h-[55vh] w-full rounded-xl bg-white sm:h-[85vh]" />
+        <iframe title={file.originalName} src={file.fileUrl} className="h-[55vh] w-full rounded-xl bg-card sm:h-[85vh]" />
         {dl ? (
           <a href={dl} className="inline-block rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">
             Скачать / открыть PDF
@@ -171,7 +171,7 @@ function FileView({ file, allowDownload }: { file: LibraryFileCard; allowDownloa
   }
   if (file.preview === "audio") {
     return (
-      <div className="rounded-xl bg-[#ece7de] px-6 py-10">
+      <div className="rounded-xl bg-[var(--paper-2)] px-6 py-10">
         <p className="mb-4 text-center font-serif text-xl text-navy">{file.originalName}</p>
         <audio src={file.fileUrl} controls className="w-full" />
       </div>
@@ -181,7 +181,7 @@ function FileView({ file, allowDownload }: { file: LibraryFileCard; allowDownloa
     return <ModelPreview src={file.previewUrl || file.fileUrl} tall className="h-[85vh] overflow-hidden rounded-xl" />;
   }
   return (
-    <div className="rounded-xl border border-dashed border-line bg-white px-6 py-12 text-center">
+    <div className="rounded-xl border border-dashed border-line bg-card px-6 py-12 text-center">
       <p className="font-serif text-xl text-navy">Скачайте файл, чтобы открыть</p>
       {dl ? (
         <a href={dl} className="mt-4 inline-block rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">
@@ -221,7 +221,7 @@ export function LibraryViewer({ item, allowDownload = true }: { item: LibraryCar
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={f.thumbUrl || f.fileUrl} alt="" className="h-16 w-full object-cover" />
               ) : (
-                <div className="flex h-16 items-center justify-center bg-[#ece7de] px-1 text-[10px] font-semibold text-navy">
+                <div className="flex h-16 items-center justify-center bg-[var(--paper-2)] px-1 text-[10px] font-semibold text-navy">
                   {f.originalName.split(".").pop()?.toUpperCase()}
                 </div>
               )}

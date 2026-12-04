@@ -11,11 +11,30 @@ export async function currentEpisodeId(user?: SessionUser | null): Promise<strin
     if (row?.currentEpisodeId) {
       const mine = await prisma.episode.findFirst({
         where: { id: row.currentEpisodeId, ...kindFilter },
-        select: { id: true },
+        select: {
+          id: true,
+          _count: { select: { scenes: true, assets: true } },
+          pipeProjects: { where: { tasks: { some: { deletedAt: null } } }, select: { id: true }, take: 1 },
+        },
       });
-      if (mine) return mine.id;
+      // Skip "empty" manual choice (0 scenes, 0 assets, no PipeProject with live tasks) → fall through to pipe fallback
+      if (mine && (mine._count.scenes > 0 || mine._count.assets > 0 || mine.pipeProjects.length > 0)) return mine.id;
     }
   }
+
+  // Fallback: episode linked to the active mult PipeProject that has live tasks (e.g. «Серия 1» → E01)
+  const pp = await prisma.pipeProject.findFirst({
+    where: {
+      dept: "mult",
+      completedAt: null,
+      episodeId: { not: null },
+      episode: kindFilter,
+      tasks: { some: { deletedAt: null } },
+    },
+    orderBy: { createdAt: "asc" },
+    select: { episodeId: true },
+  });
+  if (pp?.episodeId) return pp.episodeId;
 
   const s = await prisma.appSettings.findUnique({ where: { id: "default" } });
   if (s?.currentEpisodeId) {

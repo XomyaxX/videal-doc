@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Copy, Download, FolderInput, FolderPlus, Pencil, Trash2, Upload } from "lucide-react";
+import { Archive, Copy, Download, FolderInput, FolderPlus, Pencil, Search, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { LibraryThumb, type LibraryCard } from "@/components/LibraryPreview";
 import { useFinePointer } from "@/lib/pointer";
@@ -52,6 +52,8 @@ export function DataDesk({
   const router = useRouter();
   const desktop = useFinePointer();
   const [busy, setBusy] = useState(false);
+  const [zipping, setZipping] = useState("");
+  const [zipNote, setZipNote] = useState("");
   const [error, setError] = useState("");
   const [folderOpen, setFolderOpen] = useState(false);
   const [folderTitle, setFolderTitle] = useState("");
@@ -66,6 +68,25 @@ export function DataDesk({
   const [pickerDest, setPickerDest] = useState("");
   const [pickerCrumbs, setPickerCrumbs] = useState<{ name: string; rel: string }[]>([]);
   const [pickerFolders, setPickerFolders] = useState<{ name: string; rel: string }[]>([]);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<DataEntry[] | null>(null);
+  const [foundMore, setFoundMore] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const searchSeq = useRef(0);
+  const [sug, setSug] = useState<{ tags: string[]; names: { name: string; rel: string; isDir: boolean }[] }>({ tags: [], names: [] });
+  const [sugOpen, setSugOpen] = useState(false);
+  const [sugIdx, setSugIdx] = useState(-1);
+  const sugSeq = useRef(0);
+  const searchBox = useRef<HTMLLabelElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function outside(e: PointerEvent) {
+      if (searchBox.current && !searchBox.current.contains(e.target as Node)) setSugOpen(false);
+    }
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, []);
   const ignoreClick = useRef(false);
   const longTimer = useRef(0);
   const longFrom = useRef({ x: 0, y: 0 });
@@ -82,6 +103,79 @@ export function DataDesk({
       window.clearTimeout(longTimer.current);
     };
   }, []);
+
+  async function runSearch(query: string) {
+    const seq = ++searchSeq.current;
+    const useful = query.replace(/#/g, " ").trim();
+    if (!useful) {
+      setFound(null);
+      setFoundMore(false);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const res = await fetch(`/api/data/search?p=${encodeURIComponent(dir)}&q=${encodeURIComponent(query)}`).catch(() => null);
+    const data = res ? ((await res.json().catch(() => ({}))) as { entries?: DataEntry[]; truncated?: boolean; error?: string }) : {};
+    if (seq !== searchSeq.current) return;
+    setSearching(false);
+    if (!res || !res.ok) {
+      setFound([]);
+      setFoundMore(false);
+      setError(data.error || "Поиск не удался");
+      return;
+    }
+    setFound(data.entries || []);
+    setFoundMore(Boolean(data.truncated));
+  }
+
+  useEffect(() => {
+    const t = window.setTimeout(() => void runSearch(q), 250);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, dir]);
+
+  const searchMode = q.replace(/#/g, " ").trim().length > 0;
+  useEffect(() => {
+    const seq = ++sugSeq.current;
+    const t = window.setTimeout(async () => {
+      if (!q.trim()) {
+        setSug({ tags: [], names: [] });
+        return;
+      }
+      const res = await fetch(`/api/data/suggest?p=${encodeURIComponent(dir)}&q=${encodeURIComponent(q)}`).catch(() => null);
+      const data = res && res.ok ? ((await res.json().catch(() => ({}))) as { tags?: string[]; names?: { name: string; rel: string; isDir: boolean }[] }) : {};
+      if (seq !== sugSeq.current) return;
+      setSug({ tags: data.tags || [], names: data.names || [] });
+      if (document.activeElement === searchInput.current) setSugOpen(true);
+      setSugIdx(-1);
+    }, 200);
+    return () => window.clearTimeout(t);
+  }, [q, dir]);
+
+  const sugItems: { kind: "tag" | "name"; value: string; isDir?: boolean; key: string }[] = [
+    ...sug.tags.map((t) => ({ kind: "tag" as const, value: t, key: `t:${t}` })),
+    ...sug.names.map((n) => ({ kind: "name" as const, value: n.name, isDir: n.isDir, key: `n:${n.rel}` })),
+  ];
+  const sugVisible = sugOpen && q.trim().length > 0 && sugItems.length > 0;
+
+  function applySug(item: { kind: "tag" | "name"; value: string }) {
+    let next: string;
+    if (item.kind === "tag") {
+      const m = /(^|\s)#[^\s#]*$/u.exec(q);
+      const base = m ? q.slice(0, m.index + m[1].length) : q.endsWith(" ") || !q ? q : `${q} `;
+      next = `${base}${item.value} `;
+    } else {
+      const nameLow = item.value.toLowerCase();
+      const tags = (q.match(/#[\p{L}\p{N}_\-]+/gu) || []).filter((t) => !nameLow.includes(t.toLowerCase())).join(" ");
+      next = tags ? `${tags} ${item.value}` : item.value;
+    }
+    setQ(next);
+    setSug({ tags: [], names: [] });
+    setSugIdx(-1);
+  }
+
+  const shown = searchMode ? (found ?? []) : entries;
+  const searchLabel = crumbs.length ? crumbs.map((c) => c.name).join(" / ") : "Data";
 
   function clearLong() {
     window.clearTimeout(longTimer.current);
@@ -194,6 +288,39 @@ export function DataDesk({
     }
     if (!res.ok) {
       setError(data.error || "Не удалось");
+    }
+  }
+
+  async function downloadZip(row: DataEntry) {
+    if (!row.isDir || zipping) return;
+    setMenu(null);
+    setSheet(null);
+    setError("");
+    setZipping(row.rel);
+    setZipNote("Готовим архив…");
+    const url = `/api/data/zip?p=${encodeURIComponent(row.rel)}`;
+    try {
+      const res = await fetch(`${url}&check=1`, { credentials: "same-origin", cache: "no-store" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; files?: number; bytes?: number };
+      if (!res.ok) {
+        setError(data.error || "Не удалось подготовить архив");
+        setZipNote("");
+        return;
+      }
+      const mb = (data.bytes || 0) / (1024 * 1024);
+      setZipNote(`Архив «${row.name}»: ${data.files || 0} файл(ов), ~${mb < 1 ? "<1" : Math.round(mb)} МБ — скачивание началось`);
+      const a = document.createElement("a");
+      a.href = url;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => setZipNote(""), 6000);
+    } catch {
+      setError("Не удалось подготовить архив");
+      setZipNote("");
+    } finally {
+      setZipping("");
     }
   }
 
@@ -313,7 +440,7 @@ export function DataDesk({
               autoFocus
               value={folderTitle}
               onChange={(e) => setFolderTitle(e.target.value)}
-              className="w-full rounded-xl border border-line px-3 py-2"
+              className="w-full rounded-xl border border-line bg-card px-3 py-2 text-ink placeholder:text-muted"
             />
           </label>
           <Button type="submit" disabled={busy}>
@@ -327,6 +454,106 @@ export function DataDesk({
 
       {error ? <p className="mb-3 text-sm text-bad">{error}</p> : null}
       {busy ? <p className="mb-3 text-sm text-muted">Подождите…</p> : null}
+      {zipNote ? (
+        <div className="fixed bottom-4 left-1/2 z-[90] -translate-x-1/2 rounded-xl border border-line bg-card px-4 py-2 text-sm text-ink shadow-[var(--shadow)]">
+          {zipNote}
+        </div>
+      ) : null}
+
+      <form
+        className="mb-4 flex items-center gap-2"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runSearch(q);
+        }}
+      >
+        <label ref={searchBox} className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            ref={searchInput}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setSugOpen(true);
+            }}
+            onFocus={() => setSugOpen(true)}
+            onBlur={() => window.setTimeout(() => setSugOpen(false), 150)}
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={sugVisible}
+            onKeyDown={(e) => {
+              if (sugVisible && e.key === "ArrowDown") {
+                e.preventDefault();
+                setSugIdx((i) => (i + 1) % sugItems.length);
+                return;
+              }
+              if (sugVisible && e.key === "ArrowUp") {
+                e.preventDefault();
+                setSugIdx((i) => (i <= 0 ? sugItems.length - 1 : i - 1));
+                return;
+              }
+              if (sugVisible && (e.key === "Enter" || e.key === "Tab") && sugIdx >= 0) {
+                e.preventDefault();
+                applySug(sugItems[sugIdx]);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                if (sugVisible) setSugOpen(false);
+                else setQ("");
+              }
+            }}
+            placeholder="#тег и имя, например #model название"
+            aria-label="Поиск в Data"
+            className="w-full rounded-xl border border-line bg-card py-2 pl-9 pr-9 text-ink placeholder:text-muted"
+          />
+          {q ? (
+            <button
+              type="button"
+              aria-label="Очистить поиск"
+              onClick={() => setQ("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-muted hover:bg-paper-2 hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
+          {sugVisible ? (
+            <div
+              role="listbox"
+              className="absolute inset-x-0 top-full z-[60] mt-1 max-h-80 overflow-auto rounded-xl border border-line bg-card py-1 shadow-[var(--shadow)]"
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {sug.tags.length ? <div className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">Теги</div> : null}
+              {sugItems.map((it, i) => (
+                <div key={it.key}>
+                  {it.kind === "name" && i === sug.tags.length ? (
+                    <div className="px-3 pb-1 pt-2 text-xs font-semibold text-muted">Имена</div>
+                  ) : null}
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={i === sugIdx}
+                    onMouseEnter={() => setSugIdx(i)}
+                    onClick={() => applySug(it)}
+                    className={`block w-full truncate px-3 py-1.5 text-left text-sm ${i === sugIdx ? "bg-paper-2 text-navy" : "text-navy"}`}
+                  >
+                    {it.kind === "name" ? (it.isDir ? "📁 " : "📄 ") : ""}
+                    {it.value}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </label>
+      </form>
+      {searchMode ? (
+        <p className="mb-3 text-sm text-muted">
+          {searching ? "Ищу… " : ""}Поиск в «{searchLabel}»: {found ? found.length : "…"}
+          {foundMore ? "+ (показаны первые)" : ""}
+        </p>
+      ) : null}
 
       {picker && canWork ? (
         <div className="mb-4 rounded-2xl border border-line bg-card p-4">
@@ -394,8 +621,8 @@ export function DataDesk({
           if (files.length) setUpload({ files });
         }}
       >
-        {entries.length === 0 ? <p className="col-span-2 text-sm text-muted lg:col-span-3">В этой папке пока пусто.</p> : null}
-        {entries.map((row) => {
+        {shown.length === 0 ? <p className="col-span-2 text-sm text-muted lg:col-span-3">{searchMode ? (searching || !found ? "Ищу…" : "Ничего не найдено.") : "В этой папке пока пусто."}</p> : null}
+        {shown.map((row) => {
           const item = toCard(row);
           return (
             <div
@@ -469,7 +696,7 @@ export function DataDesk({
                         autoFocus
                         value={renameVal}
                         onChange={(e) => setRenameVal(e.target.value)}
-                        className="w-full rounded-lg border border-line px-2 py-1 text-sm"
+                        className="w-full rounded-lg border border-line bg-card px-2 py-1 text-sm text-ink"
                       />
                     </form>
                   ) : (
@@ -495,7 +722,16 @@ export function DataDesk({
             <a href={dataFileUrl(menu.row.rel, { dl: true })} className="block px-3 py-2 text-sm hover:bg-paper-2">
               Скачать
             </a>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              className="block w-full px-3 py-2 text-left text-sm hover:bg-paper-2 disabled:opacity-50"
+              disabled={!!zipping}
+              onClick={() => void downloadZip(menu.row)}
+            >
+              {zipping === menu.row.rel ? "Готовим архив…" : "Скачать архивом"}
+            </button>
+          )}
           {canWork ? (
             <>
               <button
@@ -562,7 +798,12 @@ export function DataDesk({
                   <Download className="mr-1 inline h-4 w-4" />
                   Скачать
                 </Button>
-              ) : null}
+              ) : (
+                <Button type="button" variant="secondary" disabled={!!zipping} onClick={() => void downloadZip(sheet)}>
+                  <Archive className="mr-1 inline h-4 w-4" />
+                  {zipping === sheet.rel ? "Готовим архив…" : "Скачать архивом"}
+                </Button>
+              )}
               {canWork ? (
                 <>
                   <Button type="button" variant="secondary" onClick={() => void startPicker("copy", sheet)}>

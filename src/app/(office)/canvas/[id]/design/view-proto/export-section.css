@@ -1,0 +1,23 @@
+.cv-export-add {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cv-export-add:hover {
+  background: var(--cv-accent-soft, #e8f4ff);
+}
+.cv-export-add svg {
+  width: 14px;
+  height: 14px;
+}
+.cv-export-preview {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: var(--cv-text-3, #71717a);
+}

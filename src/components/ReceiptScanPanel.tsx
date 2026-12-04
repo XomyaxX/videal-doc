@@ -5,6 +5,7 @@ import { Button, Card, ErrorText, Field, Input } from "@/components/ui";
 import { scanFiles, scanQrFromCanvas, type ScanHit } from "@/lib/scan-client";
 import { parseFnsQr } from "@/lib/qr";
 import { kopecksToRub } from "@/lib/money";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 export type ScannedReceipt = {
   hit: ScanHit;
@@ -158,7 +159,7 @@ export function ReceiptScanPanel({
       fd.set("fd", item.fd);
       fd.set("fp", item.fp);
       fd.set("note", item.note);
-      const res = await fetch(`/api/advances/${reportId}/receipts`, { method: "POST", body: fd });
+      const res = await postFormWithBigFiles(`/api/advances/${reportId}/receipts`, fd);
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Не удалось добавить чек");
@@ -218,7 +219,7 @@ export function ReceiptScanPanel({
       {reportId && pending.length > 0 ? (
         <div className="mt-4 space-y-3">
           {pending.map((item, idx) => (
-            <div key={`${item.file.name}-${idx}`} className="grid gap-2 rounded-xl border border-line bg-white p-3 sm:grid-cols-2">
+            <div key={`${item.file.name}-${idx}`} className="grid gap-2 rounded-xl border border-line bg-card p-3 sm:grid-cols-2">
               <Field label="Сумма, ₽">
                 <Input
                   value={item.amount}

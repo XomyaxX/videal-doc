@@ -10,7 +10,7 @@ export function EpisodePicker({
   return (
     <select
       defaultValue={currentId}
-      className="rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-semibold text-navy"
+      className="rounded-xl border border-line bg-card px-3 py-2.5 text-sm font-semibold text-navy"
       onChange={async (e) => {
         await fetch("/api/prod/episode", {
           method: "PUT",

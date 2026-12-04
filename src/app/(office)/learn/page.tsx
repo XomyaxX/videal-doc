@@ -59,11 +59,11 @@ export default async function LearnPage({
             name="q"
             defaultValue={q}
             placeholder="Название или имя файла"
-            className="w-full rounded-xl border border-line bg-white px-3 py-2.5"
+            className="w-full rounded-xl border border-line bg-card px-3 py-2.5"
           />
         </label>
         {folder ? <input type="hidden" name="folder" value={folder} /> : null}
-        <button type="submit" className="rounded-xl border border-line bg-white px-4 py-2.5 text-[15px] font-semibold text-navy">
+        <button type="submit" className="rounded-xl border border-line bg-card px-4 py-2.5 text-[15px] font-semibold text-navy">
           Найти
         </button>
       </form>

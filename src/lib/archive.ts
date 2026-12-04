@@ -1,7 +1,8 @@
 import { mkdir, writeFile, stat } from "fs/promises";
 import path from "path";
 import { prisma } from "./prisma";
-import { readStoredFile, saveUpload } from "./files";
+import { saveUpload } from "./files";
+import { readStoredFileSmall } from "./big-upload";
 import { shareRoot } from "./prod";
 import { officeYmd } from "./dates";
 import { formatMoney } from "./money";
@@ -33,7 +34,7 @@ async function copyToShare(opts: {
 }): Promise<string> {
   const ymd = officeYmd(opts.occurredAt);
   const year = ymd.slice(0, 4);
-  const dir = path.join(shareRoot(), "Archive", archiveLogin(opts.login), year);
+  const dir = path.join(/* turbopackIgnore: true */ shareRoot(), "Archive", archiveLogin(opts.login), year);
   await mkdir(/* turbopackIgnore: true */ dir, { recursive: true });
   const destName = `${ymd}_${opts.kind}_${safeFilePart(opts.originalName)}`;
   let abs = path.join(/* turbopackIgnore: true */ dir, destName);
@@ -107,7 +108,8 @@ async function indexInner(opts: {
   let originalName = opts.originalName || "";
 
   if (!buffer && fileId) {
-    const stored = await readStoredFile(fileId);
+    // Файлы больше 256 МБ (вложения до 5 ГБ) в личный архив на шару не копируются — запись в архиве CRM со ссылкой остаётся.
+    const stored = await readStoredFileSmall(fileId);
     if (stored) {
       buffer = stored.buffer;
       originalName = originalName || stored.rec.originalName;

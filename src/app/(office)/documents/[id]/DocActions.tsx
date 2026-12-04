@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, ErrorText, Field, Textarea } from "@/components/ui";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 export function DocActions({
   id,
@@ -77,7 +78,7 @@ export function DocActions({
   async function sign(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
-    const res = await fetch(`/api/documents/${id}/sign`, { method: "POST", body: new FormData(e.currentTarget) });
+    const res = await postFormWithBigFiles(`/api/documents/${id}/sign`, new FormData(e.currentTarget));
     const data = await res.json();
     setBusy(false);
     if (!res.ok) setError(data.error);
@@ -152,7 +153,7 @@ export function DocActions({
       {needSign ? (
         <form onSubmit={sign} className="space-y-2 rounded-xl bg-paper p-4">
           <p className="font-semibold text-navy">Распечатайте, подпишите, загрузите скан</p>
-          <Field label="Подписанный файл">
+          <Field label="Подписанный файл" hint="До 5 ГБ">
             <input name="file" type="file" required className="block w-full" />
           </Field>
           <Button type="submit" variant="gold" disabled={busy}>

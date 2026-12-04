@@ -9,9 +9,14 @@ import { ResetPassword } from "./ResetPassword";
 import { EmployeeStations } from "./EmployeeStations";
 import { stationOnline } from "@/lib/office-lan";
 import { WriteChatButton } from "../WriteChatButton";
+import { SuspensionCard } from "./SuspensionCard";
+import { suspendBlocked, resolveActorName } from "@/lib/suspension-guard";
+import { officeYmd } from "@/lib/dates";
 
 import { canViewArchive } from "@/lib/archive-access";
 import { USER_SAFE_SELECT } from "@/lib/user-public";
+import { canManageBetaAccess, listBetaFeatureState } from "@/lib/beta-access";
+import { BetaAccessCard } from "../BetaAccessCard";
 
 export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("users.view");
@@ -52,6 +57,24 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
     : [[], [], [], [], []];
 
   const archiveOk = canViewArchive(user, person);
+  const today = officeYmd();
+  const suspCanEdit = !(await suspendBlocked(user, person.id));
+  const suspVisible = suspCanEdit || can(user, "users.manage") || can(user, "users.suspend");
+  const suspRows = suspVisible
+    ? await prisma.userSuspension.findMany({ where: { userId: person.id }, orderBy: { createdAt: "desc" } })
+    : [];
+  const suspItems = await Promise.all(
+    suspRows.map(async (r) => ({
+      id: r.id,
+      fromYmd: r.fromYmd,
+      toYmd: r.toYmd,
+      reason: r.reason,
+      createdByName: await resolveActorName(r.createdById),
+      liftedAt: r.liftedAt ? r.liftedAt.toISOString() : null,
+      active: !r.liftedAt && r.fromYmd <= today && today <= r.toYmd,
+    })),
+  );
+  const betaValues = canManageBetaAccess(user) ? await listBetaFeatureState(person.id) : [];
   const stations = manage
     ? await prisma.officeStation.findMany({
         where: { userId: id },
@@ -69,7 +92,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         subtitle={`${person.role.name} · ${person.login}`}
         actions={
           <span className="flex flex-wrap gap-2">
-            {person.id !== user.id ? <WriteChatButton userId={person.id} className="rounded-xl border border-line bg-white px-4 py-2.5 text-[15px] font-semibold text-navy" /> : null}
+            {person.id !== user.id ? <WriteChatButton userId={person.id} className="rounded-xl border border-line bg-card px-4 py-2.5 text-[15px] font-semibold text-navy" /> : null}
             {manage ? (
               <Button href={`/employees/${person.id}/nda`} variant="secondary">
                 Соглашение
@@ -85,6 +108,10 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
       />
         </div>
       </div>
+      {suspVisible ? <SuspensionCard userId={person.id} items={suspItems} canEdit={suspCanEdit} today={today} /> : null}
+      {canManageBetaAccess(user) ? (
+        <BetaAccessCard userId={person.id} initial={betaValues} targetIsSuperadmin={person.role.code === "superadmin"} />
+      ) : null}
       {manage ? (
         <>
           <EmployeeForm

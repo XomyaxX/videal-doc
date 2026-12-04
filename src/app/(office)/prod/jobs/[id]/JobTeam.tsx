@@ -43,7 +43,7 @@ export function JobTeam({
         {open ? "Закрыть" : "Изменить команду"}
       </Button>
       {open ? (
-        <div className="space-y-2 rounded-xl border border-line bg-white p-3">
+        <div className="space-y-2 rounded-xl border border-line bg-card p-3">
           <ErrorText>{error}</ErrorText>
           <div className="max-h-56 space-y-1 overflow-auto">
             {people.map((p) => (

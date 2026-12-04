@@ -75,7 +75,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         }
       />
       {job.deletedAt ? (
-        <div className="mb-5 rounded-2xl border border-line bg-[#fff8ec] px-4 py-3">
+        <div className="mb-5 rounded-2xl border border-line bg-[var(--gold-bg)] px-4 py-3">
           <p className="font-semibold text-navy">Крупная задача удалена</p>
           <p className="text-sm text-muted">Её нет в списках. Файлы и чат на диске остались — можно восстановить.</p>
         </div>

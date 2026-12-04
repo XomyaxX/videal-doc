@@ -67,7 +67,7 @@ export function DocxPreview({
   }, [src, compact]);
 
   return (
-    <div className={`max-w-full overflow-hidden rounded-xl bg-[#ece7de] ${className}`}>
+    <div className={`max-w-full overflow-hidden rounded-xl bg-[var(--paper-2)] ${className}`}>
       <style>{`
         .vd-docx-host { max-width: 100%; }
         .vd-docx-host .docx-wrapper { background: transparent; padding: 8px 0; }

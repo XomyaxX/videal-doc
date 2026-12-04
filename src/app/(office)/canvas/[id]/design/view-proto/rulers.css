@@ -1,0 +1,151 @@
+/* Линейки поверх сцены: полосы не ловят клики, угол и кнопка — ловят. Ниже дока (--cv-z-dock: 30). */
+.cv-rulers {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.cv-ruler-x,
+.cv-ruler-y {
+  position: absolute;
+  overflow: hidden;
+  background: var(--cv-bg-panel);
+  pointer-events: none;
+}
+.cv-ruler-x {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  border-bottom: 1px solid var(--cv-border);
+}
+.cv-ruler-y {
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 20px;
+  border-right: 1px solid var(--cv-border);
+}
+.cv-ruler-corner,
+.cv-ruler-toggle {
+  pointer-events: auto;
+  background: var(--cv-bg-panel);
+  border: 1px solid var(--cv-border);
+}
+.cv-ruler-corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  border-top: 0;
+  border-left: 0;
+}
+.cv-ruler-toggle {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 4;
+  width: 24px;
+  height: 24px;
+}
+.cv-ruler-corner svg,
+.cv-ruler-toggle svg {
+  width: 12px;
+  height: 12px;
+}
+.cv-ruler-sel {
+  position: absolute;
+  background: var(--cv-accent-soft);
+  pointer-events: none;
+}
+.cv-ruler-sel-x {
+  top: 0;
+  bottom: 0;
+}
+.cv-ruler-sel-y {
+  left: 0;
+  right: 0;
+}
+.cv-tick {
+  position: absolute;
+  background: var(--cv-text-3);
+  pointer-events: none;
+}
+.cv-ruler-x .cv-tick {
+  bottom: 0;
+  width: 1px;
+  height: 4px;
+}
+.cv-ruler-x .cv-tick.is-major {
+  height: 8px;
+}
+.cv-ruler-y .cv-tick {
+  right: 0;
+  width: 4px;
+  height: 1px;
+}
+.cv-ruler-y .cv-tick.is-major {
+  width: 8px;
+}
+.cv-tick-label {
+  position: absolute;
+  color: var(--cv-text-3);
+  font-size: 9px;
+  line-height: 10px;
+  pointer-events: none;
+  user-select: none;
+}
+.cv-ruler-x .cv-tick-label {
+  top: 1px;
+}
+.cv-ruler-y .cv-tick-label {
+  left: 1px;
+  max-width: 16px;
+  overflow: hidden;
+  transform: translateY(-5px);
+}
+.cv-viewproto {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.cv-ruler.is-armed {
+  pointer-events: auto;
+  touch-action: none;
+}
+.cv-ruler-x.is-armed {
+  cursor: ns-resize;
+}
+.cv-ruler-y.is-armed {
+  cursor: ew-resize;
+}
+.cv-guides {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.cv-guide {
+  stroke: #0d99ff;
+  stroke-width: 1;
+}
+.cv-guide.is-on {
+  stroke: #0a6ec2;
+  stroke-width: 1.5;
+}
+.cv-guide-label {
+  position: absolute;
+  z-index: 3;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: #0d99ff;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
+  transform: translate(4px, 4px);
+}

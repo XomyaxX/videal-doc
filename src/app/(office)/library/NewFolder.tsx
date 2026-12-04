@@ -47,7 +47,7 @@ export function NewFolder({ parentId }: { parentId?: string }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Название папки"
-        className="rounded-xl border border-line bg-white px-3 py-2.5 text-[15px]"
+        className="rounded-xl border border-line bg-card px-3 py-2.5 text-[15px]"
         required
       />
       <Button type="submit" disabled={busy}>

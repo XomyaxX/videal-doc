@@ -53,9 +53,9 @@ export function TaskPreview({ files }: { files: TaskFileChip[] }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt={current?.originalName || ""} className="max-h-[420px] w-full object-contain bg-[#111]" />
         ) : kind === "pdf" ? (
-          <iframe title={current?.originalName || "PDF"} src={src} className="h-[420px] w-full bg-white" />
+          <iframe title={current?.originalName || "PDF"} src={src} className="h-[420px] w-full bg-card" />
         ) : kind === "docx" ? (
-          <DocxPreview src={src} className="h-[420px] bg-white" />
+          <DocxPreview src={src} className="h-[420px] bg-card" />
         ) : (
           <div className="px-4 py-10 text-center">
             <a href={src} className="font-semibold text-gold underline">
@@ -75,7 +75,7 @@ export function TaskPreview({ files }: { files: TaskFileChip[] }) {
                 onClick={() => setCurrentId(f.id)}
                 title={f.originalName}
                 className={`max-w-[220px] truncate rounded-xl border px-3 py-1.5 text-left text-xs font-semibold ${
-                  on ? "border-gold bg-white text-navy" : "border-line bg-paper text-muted hover:border-gold hover:text-navy"
+                  on ? "border-gold bg-card text-navy" : "border-line bg-paper text-muted hover:border-gold hover:text-navy"
                 }`}
               >
                 {f.originalName}

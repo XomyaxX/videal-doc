@@ -1,14 +1,15 @@
 "use client";
 
+import { isInlineSafeMime, isSvgName } from "@/lib/chat-inline-mime";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, CheckCheck, ChevronDown, Forward, ImagePlus, Paperclip, Pencil, Pin, Plus, Reply, Search, Send, Users, VolumeX, X } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, CheckCheck, ChevronDown, Forward, ImagePlus, Paperclip, Pencil, Pin, Plus, Reply, Search, Send, Users, VolumeX, X } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { Button, ErrorText, Input } from "@/components/ui";
 import { previewText, type ChatAskDto, type ChatPayload, type ChatPollDto, type ChatTaskDto } from "@/lib/chat-types";
 import { CHAT_EMOJI, LEAD_EMOJI, messageMatchesQuery } from "@/lib/chat-emoji";
-import { dayKey, dayLabel, splitMessageText } from "@/lib/chat-media";
+import { dayKey, dayLabel, safeHttpUrl, splitMessageText } from "@/lib/chat-media";
 import { filesFromClipboard } from "@/lib/clipboard-files";
 import { uploadChunkedFile } from "@/lib/meet-upload";
 import { AskCard, PollCard, TaskCard } from "./ChatCards";
@@ -87,6 +88,7 @@ function shortTime(iso: string) {
 }
 
 function otherName(c: InboxChat, meId: string) {
+  if (c.kind === "saved") return "Избранное";
   if (c.kind !== "direct") return c.title || (c.kind === "studio" ? "Студия" : "Беседа");
   return c.members.find((m) => m.id !== meId)?.fullName || "Диалог";
 }
@@ -102,6 +104,19 @@ function FaceDot({ online, children }: { online?: boolean; children: React.React
     <span className="relative inline-flex shrink-0">
       {children}
       {online ? <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-card chat-pop" /> : null}
+    </span>
+  );
+}
+
+function SavedFace({ size = 44 }: { size?: number }) {
+  return (
+    <span
+      className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-gold text-white"
+      style={{ width: size, height: size }}
+      aria-label="Избранное"
+      title="Избранное"
+    >
+      <Bookmark size={Math.round(size * 0.45)} fill="currentColor" />
     </span>
   );
 }
@@ -238,7 +253,7 @@ export function ChatApp({
           ) : null}
         </div>
         <div className="px-3 py-2">
-          <label className="flex items-center gap-2 rounded-xl border border-line bg-white px-3">
+          <label className="flex items-center gap-2 rounded-xl border border-line bg-card px-3">
             <Search size={16} className="text-muted" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск" className="w-full bg-transparent py-2 text-sm outline-none" />
           </label>
@@ -254,12 +269,13 @@ export function ChatApp({
             </div>
           ) : null}
           {(() => {
-            const pinned = filtered.filter((c) => c.pinnedAt);
+            const saved = filtered.filter((c) => c.kind === "saved");
+            const pinned = filtered.filter((c) => c.pinnedAt && c.kind !== "saved");
             const official = filtered.filter((c) => !c.pinnedAt && (c.official || c.kind === "studio" || c.kind === "dept"));
-            const rest = filtered.filter((c) => !c.pinnedAt && !(c.official || c.kind === "studio" || c.kind === "dept"));
-            const block = (label: string, items: InboxChat[]) =>
+            const rest = filtered.filter((c) => c.kind !== "saved" && !c.pinnedAt && !(c.official || c.kind === "studio" || c.kind === "dept"));
+            const block = (label: string, items: InboxChat[], key?: string) =>
               items.length ? (
-                <div key={label} className="pb-2">
+                <div key={key || label || "rest"} className="pb-2">
                   {label ? <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p> : null}
                   {items.map((c) => {
                     const title = otherName(c, me.id);
@@ -272,7 +288,9 @@ export function ChatApp({
                         className={`flex items-center gap-3 px-3 py-2.5 transition-colors ${active ? "bg-paper" : "hover:bg-paper/70"}`}
                       >
                         <FaceDot online={c.kind === "direct" && isOnline(other?.lastSeenAt || null)}>
-                          {c.kind !== "direct" ? (
+                          {c.kind === "saved" ? (
+                            <SavedFace />
+                          ) : c.kind !== "direct" ? (
                             <GroupFace avatarFileId={c.avatarFileId} title={title} />
                           ) : (
                             <Avatar photoFileId={other?.photoFileId} lastName={other?.lastName || "?"} firstName={other?.firstName || "?"} size={44} />
@@ -299,6 +317,7 @@ export function ChatApp({
               ) : null;
             return (
               <>
+                {block("", saved, "saved")}
                 {block("Закреплённые", pinned)}
                 {block("Студия", official)}
                 {block(pinned.length || official.length ? "Чаты" : "", rest)}
@@ -311,7 +330,7 @@ export function ChatApp({
         {chatId ? (
           <Thread me={me} chatId={chatId} inbox={inbox} canLead={canLead} canAward={canAward} onChanged={() => void refreshInbox()} />
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[#efeae0] p-6 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[var(--chat-bg)] p-6 text-center">
             <p className="font-serif text-2xl text-navy">Переписка студии</p>
             <p className="text-sm text-muted">Выберите чат слева или напишите коллеге</p>
             <Button type="button" onClick={() => void openPeople(false)}>
@@ -911,14 +930,16 @@ function Thread({
     >
       {canWrite && dragOver ? (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-none border-2 border-dashed border-gold bg-gold/15">
-          <p className="rounded-xl bg-white px-4 py-2 font-semibold text-navy">Отпустите, чтобы прикрепить</p>
+          <p className="rounded-xl bg-card px-4 py-2 font-semibold text-navy">Отпустите, чтобы прикрепить</p>
         </div>
       ) : null}
       <header className="flex items-center gap-2 border-b border-line bg-card px-3 py-2">
         <Link href="/chat" className="rounded-xl p-2 hover:bg-paper md:hidden" aria-label="Назад">
           <ArrowLeft size={18} />
         </Link>
-        {chat && chat.kind !== "direct" ? (
+        {chat?.kind === "saved" ? (
+          <SavedFace size={40} />
+        ) : chat && chat.kind !== "direct" ? (
           <button type="button" onClick={() => setInfo(true)}>
             <GroupFace avatarFileId={chat.avatarFileId} title={headerTitle} size={40} />
           </button>
@@ -929,12 +950,14 @@ function Thread({
             </FaceDot>
           </button>
         )}
-        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => chat && setInfo(true)}>
+        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => chat && chat.kind !== "saved" && setInfo(true)}>
           <span className="block truncate font-semibold text-navy">{headerTitle}</span>
           <span className="block truncate text-xs text-muted">
             {typingNames.length
               ? `${typingNames.slice(0, 2).join(", ")}${typingNames.length > 2 ? "…" : ""} печатает…`
-              : chat?.adminView
+              : chat?.kind === "saved"
+                ? "заметки и файлы для себя"
+                : chat?.adminView
                 ? "просмотр админа"
                 : chat && chat.kind !== "direct"
                   ? `${chat.members.length} чел.${chat.kind === "studio" ? " · общий чат" : chat.kind === "dept" ? " · отдел" : ""}`
@@ -984,12 +1007,12 @@ function Thread({
           value={localQ}
           onChange={(e) => setLocalQ(e.target.value)}
           placeholder="Поиск: слова, фамилия или эмодзи (кубок, золото…)"
-          className="w-full rounded-xl border border-line bg-white px-3 py-1.5 text-xs"
+          className="w-full rounded-xl border border-line bg-card px-3 py-1.5 text-xs"
         />
       </div>
       <div
         ref={listRef}
-        className="relative min-h-0 flex-1 space-y-1 overflow-auto bg-[#efeae0] px-3 py-2"
+        className="relative min-h-0 flex-1 space-y-1 overflow-auto bg-[var(--chat-bg)] px-3 py-2"
         onScroll={(e) => {
           const el = e.currentTarget;
           if (el.scrollTop < 48) void loadOlder();
@@ -1021,7 +1044,7 @@ function Thread({
             <div key={m.id} className={stacked ? "mt-0.5" : "mt-2"}>
             {showDay ? (
               <p className="sticky top-0 z-10 my-2 text-center">
-                <span className="rounded-full bg-[#efeae0]/95 px-3 py-0.5 text-[11px] font-semibold text-muted backdrop-blur-sm">{dayLabel(m.createdAt)}</span>
+                <span className="rounded-full bg-[var(--chat-bg)]/95 px-3 py-0.5 text-[11px] font-semibold text-muted backdrop-blur-sm">{dayLabel(m.createdAt)}</span>
               </p>
             ) : null}
             {showUnread ? (
@@ -1035,7 +1058,7 @@ function Thread({
               <div
                 className={`${p?.files?.length || p?.voice ? "w-[min(85%,20rem)]" : "max-w-[85%]"} px-3 py-2 ${
                   stacked ? (mine ? "rounded-2xl rounded-tr-md" : "rounded-2xl rounded-tl-md") : "rounded-2xl"
-                } ${mine ? "bg-[#efe6d4] shadow-[inset_3px_0_0_0_#a57c3b]" : "border border-line bg-white"} ${flashId === m.id ? "ring-2 ring-gold" : ""} ${m.id.startsWith("tmp-") ? "opacity-70" : ""}`}
+                } ${mine ? "bg-[var(--chat-mine)] shadow-[inset_3px_0_0_0_#a57c3b]" : "border border-line bg-card"} ${flashId === m.id ? "ring-2 ring-gold" : ""} ${m.id.startsWith("tmp-") ? "opacity-70" : ""}`}
                 onContextMenu={(e) => {
                   if (m.deletedAt || !canWrite) return;
                   e.preventDefault();
@@ -1069,7 +1092,7 @@ function Thread({
                 {quoted ? (
                   <button
                     type="button"
-                    className="mb-1 w-full rounded-lg border-l-2 border-gold bg-white/70 px-2 py-1 text-left"
+                    className="mb-1 w-full rounded-lg border-l-2 border-gold bg-card/70 px-2 py-1 text-left"
                     onClick={() => scrollToMsg(quoted.id)}
                   >
                     <span className="block text-[11px] font-semibold text-gold">{quoted.authorName}</span>
@@ -1100,7 +1123,7 @@ function Thread({
                         disabled={!canWrite}
                         onClick={() => void toggleReact(m.id, r.emoji)}
                         className={`rounded-full px-1.5 py-0.5 text-xs ${
-                          r.me ? "bg-gold/20 ring-1 ring-gold" : "bg-white"
+                          r.me ? "bg-gold/20 ring-1 ring-gold" : "bg-card"
                         }`}
                       >
                         {r.emoji} {r.count > 1 ? r.count : ""}
@@ -1163,7 +1186,7 @@ function Thread({
                       key={e}
                       type="button"
                       title={e === "🏆" ? "Кубок" : e === "🎆" ? "Фейерверк" : e === "🎁" ? "Подарок" : e === "🥇" ? "Золото" : e === "🥈" ? "Серебро" : "Бронза"}
-                      className="rounded-full px-1.5 py-1 text-lg hover:bg-[#fff8ec]"
+                      className="rounded-full px-1.5 py-1 text-lg hover:bg-[var(--gold-bg)]"
                       onClick={() => void toggleReact(msgMenu.msg.id, e)}
                     >
                       {e}
@@ -1246,7 +1269,7 @@ function Thread({
         </div>
       ) : null}
       {edit ? (
-        <div className="flex items-center gap-2 border-t border-line bg-white px-3 py-2">
+        <div className="flex items-center gap-2 border-t border-line bg-card px-3 py-2">
           <Pencil size={16} className="shrink-0 text-gold" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-gold">Редактирование</p>
@@ -1265,7 +1288,7 @@ function Thread({
         </div>
       ) : null}
       {reply && !edit ? (
-        <div className="flex items-center gap-2 border-t border-line bg-white px-3 py-2">
+        <div className="flex items-center gap-2 border-t border-line bg-card px-3 py-2">
           <span className="h-10 w-1 shrink-0 rounded-full bg-gold" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-gold">Ответ · {reply.authorName}</p>
@@ -1331,7 +1354,7 @@ function Thread({
             );
             if (!pick.length) return null;
             return (
-              <ul className="mb-2 max-h-36 overflow-auto rounded-xl border border-line bg-white">
+              <ul className="mb-2 max-h-36 overflow-auto rounded-xl border border-line bg-card">
                 {pick.map((p) => (
                   <li key={p.id}>
                     <button
@@ -1358,7 +1381,7 @@ function Thread({
             ) : null}
             {!edit && !voiceOn ? (
               <>
-                <label className="rounded-full p-2 hover:bg-paper" title="Файл">
+                <label className="rounded-full p-2 hover:bg-paper" title="Файл (до 5 ГБ)">
                   <Paperclip size={18} />
                   <input
                     type="file"
@@ -1410,7 +1433,7 @@ function Thread({
                 }}
                 placeholder={edit ? "Измените сообщение" : "Написать…"}
                 rows={1}
-                className="min-h-[44px] max-h-48 flex-1 resize-none overflow-y-auto rounded-2xl border border-line bg-white px-3 py-2"
+                className="min-h-[44px] max-h-48 flex-1 resize-none overflow-y-auto rounded-2xl border border-line bg-card px-3 py-2"
               />
             )}
             {!edit ? (
@@ -1504,7 +1527,10 @@ function Thread({
                   setFwd(null);
                 }}
               >
-                {otherName(c, me.id)}
+                <span className="flex items-center gap-2">
+                  {c.kind === "saved" ? <Bookmark size={14} className="text-gold" fill="currentColor" /> : null}
+                  {otherName(c, me.id)}
+                </span>
               </button>
             ))}
           </div>
@@ -1543,7 +1569,7 @@ function PayloadView({
         <p className="whitespace-pre-wrap text-sm">
           {splitMessageText(payload.text).map((part, i) =>
             part.t === "url" ? (
-              <a key={i} href={part.href} target="_blank" rel="noreferrer" className="break-all font-semibold text-navy underline">
+              <a key={i} href={safeHttpUrl(part.href)} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-navy underline">
                 {part.value}
               </a>
             ) : part.t === "mention" ? (
@@ -1559,7 +1585,8 @@ function PayloadView({
       {payload.files?.map((f) => {
         const url = `/api/chat/blobs/${f.blobId}`;
         const mode = f.previewBlobId || isModel3dName(f.name, f.mime) ? "model3d" : previewMode({ mimeType: f.mime, originalName: f.name });
-        if (mode === "image" || f.mime.startsWith("image/")) {
+        const inlineOk = isInlineSafeMime(f.mime) && !isSvgName(f.name);
+        if (inlineOk && (mode === "image" || f.mime.startsWith("image/"))) {
           return (
             <button
               key={f.blobId}
@@ -1572,7 +1599,7 @@ function PayloadView({
             </button>
           );
         }
-        if (mode === "video" || f.mime.startsWith("video/")) {
+        if (inlineOk && (mode === "video" || f.mime.startsWith("video/"))) {
           return <video key={f.blobId} src={url} controls className="mt-2 max-h-80 w-full rounded-xl bg-black" />;
         }
         if (mode === "docx") {
@@ -1634,7 +1661,7 @@ function GroupInfo({
   onJump: (messageId: string) => void;
 }) {
   const official = chat.kind === "studio" || chat.kind === "dept" || chat.official;
-  const direct = chat.kind === "direct";
+  const direct = chat.kind === "direct" || chat.kind === "saved";
   const other = chat.members.find((m) => m.id !== meId);
   const admin =
     !direct && !official && ((chat.role === "owner" || chat.role === "admin") || Boolean(chat.adminView));

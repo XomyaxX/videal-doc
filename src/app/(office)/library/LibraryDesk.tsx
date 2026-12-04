@@ -494,7 +494,7 @@ export function LibraryDesk({
             value={folderTitle}
             onChange={(e) => setFolderTitle(e.target.value)}
             placeholder="Название папки"
-            className="min-w-[10rem] flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-[15px]"
+            className="min-w-[10rem] flex-1 rounded-xl border border-line bg-card px-3 py-2.5 text-[15px]"
             required
           />
           <Button type="submit" disabled={busy}>
@@ -546,7 +546,7 @@ export function LibraryDesk({
       {picker ? (
         <div className="mb-4 rounded-2xl border border-line bg-card p-4">
           <div className="font-serif text-lg text-navy">{picker === "move" ? "Куда переместить" : "Куда копировать"}</div>
-          <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line bg-white p-2">
+          <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line bg-card p-2">
             <button
               type="button"
               onClick={() => setDest(destRoot)}

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { prisma } from "./prisma";
 import { officeClock, officeYmd } from "./dates";
 import { notify } from "./notify";
+import { activeSuspension, suspendedMarkError, suspendedUserIds } from "./suspension";
 
 /** First office day that may be written into the timesheet. Earlier days stay blank. */
 export const ATTENDANCE_FROM = "2026-10-02";
@@ -29,20 +30,69 @@ const TIMESHEET_SKIP: Array<[string, string]> = [
   ["жлудова", "ольга"],
 ];
 
-/** People who stay off the attendance sheet: both Ermilovs, named office roles, the admin account, and remote staff. */
-export function onTimesheet(user: {
+export type AttendanceUser = {
   login?: string | null;
   lastName?: string | null;
   firstName?: string | null;
   roleCode?: string | null;
-}) {
-  if ((user.roleCode || "") === "remote") return false;
+};
+
+/**
+ * Roles newly excused from marking at Control. Add a code here — one line —
+ * and every call site of isAttendanceRequired picks it up.
+ * Date-gated by ATTENDANCE_ROLE_EXEMPT_FROM so closed periods stay as they were.
+ */
+export const ROLES_EXEMPT_FROM_ATTENDANCE = ["accountant"] as const;
+
+/** Historical role skip (already off the sheet before this package). Not date-gated. */
+const ROLES_ALWAYS_EXEMPT_FROM_ATTENDANCE = ["remote"] as const;
+
+/** First Omsk day the role exemption applies. Earlier days still count those roles as required. */
+export const ATTENDANCE_ROLE_EXEMPT_FROM = "2026-11-13";
+
+function skippedByNameOrAdmin(user: AttendanceUser) {
   const login = (user.login || "").trim().toLowerCase();
-  if (login === "admin") return false;
+  if (login === "admin") return true;
   const last = (user.lastName || "").trim().toLocaleLowerCase("ru");
   const first = (user.firstName || "").trim().toLocaleLowerCase("ru");
-  if (last === "администратор") return false;
-  return !TIMESHEET_SKIP.some(([l, f]) => last === l && (!f || first === f));
+  if (last === "администратор") return true;
+  return TIMESHEET_SKIP.some(([l, f]) => last === l && (!f || first === f));
+}
+
+/**
+ * Must this person mark arrival/departure on this office day?
+ * Name/admin/remote skips are historical and apply on every day.
+ * Roles in ROLES_EXEMPT_FROM_ATTENDANCE are excused only from ATTENDANCE_ROLE_EXEMPT_FROM.
+ * If ymd is omitted, the current office day (Asia/Omsk) is used.
+ */
+export function isAttendanceRequired(user: AttendanceUser, ymd?: string) {
+  if (skippedByNameOrAdmin(user)) return false;
+  const role = user.roleCode || "";
+  if ((ROLES_ALWAYS_EXEMPT_FROM_ATTENDANCE as readonly string[]).includes(role)) return false;
+  if ((ROLES_EXEMPT_FROM_ATTENDANCE as readonly string[]).includes(role)) {
+    const day = ymd || officeYmd();
+    return day < ATTENDANCE_ROLE_EXEMPT_FROM;
+  }
+  return true;
+}
+
+/** True if the person was required on at least one day of the inclusive range. */
+export function isAttendanceRequiredInRange(user: AttendanceUser, from: string, to: string) {
+  return isAttendanceRequired(user, from) || isAttendanceRequired(user, to);
+}
+
+/** @deprecated use isAttendanceRequired — kept as the existing call-site name. */
+export function onTimesheet(user: AttendanceUser, ymd?: string) {
+  return isAttendanceRequired(user, ymd);
+}
+
+export type TimesheetMissingCell = { text: string; kind: "empty" | "none" };
+
+/** Workday with no mark: "нет" only while the person is still required that day. */
+export function timesheetMissingCell(user: AttendanceUser, ymd: string, today: string): TimesheetMissingCell {
+  if (!isAttendanceRequired(user, ymd)) return { text: "", kind: "empty" };
+  if (ymd > today) return { text: "", kind: "empty" };
+  return { text: "нет", kind: "none" };
 }
 
 export const IN_GRACE_UNTIL = 10 * 60 + 15;
@@ -236,6 +286,19 @@ export async function onApprovedLeave(userId: string, ymd: string) {
 }
 
 async function raiseFlag(opts: { userId: string; ymd: string; kind: string; minutes?: number; detail?: string }) {
+  const u = await prisma.user.findUnique({
+    where: { id: opts.userId },
+    select: { login: true, lastName: true, firstName: true, role: { select: { code: true } } },
+  });
+  if (
+    u &&
+    !isAttendanceRequired(
+      { login: u.login, lastName: u.lastName, firstName: u.firstName, roleCode: u.role.code },
+      opts.ymd,
+    )
+  ) {
+    return;
+  }
   await prisma.attendanceFlag.upsert({
     where: { userId_ymd_kind: { userId: opts.userId, ymd: opts.ymd, kind: opts.kind } },
     create: {
@@ -256,6 +319,7 @@ export function attendanceSourceLabel(source: string) {
   if (source === "lan") return "ПК";
   if (source === "auto") return "сайт";
   if (source === "manual") return "кнопка";
+  if (source === "admin_edit") return "правка";
   return source || "";
 }
 
@@ -272,6 +336,13 @@ export async function markIn(opts: {
   }
   if (opts.source !== "gate") {
     return { ok: false as const, error: QR_ONLY_ERROR };
+  }
+  const susp = await activeSuspension(opts.userId, clock.ymd);
+  if (susp) {
+    await prisma.attendanceEvent.create({
+      data: { userId: opts.userId, ymd: clock.ymd, kind: "deny_suspended", ip: opts.ip, detail: `in:${opts.source}` },
+    });
+    return { ok: false as const, error: suspendedMarkError(susp) };
   }
   const extra = opts.extraIps || [];
   const onSite = opts.trust ? true : await isOnSite(opts.ip, extra);
@@ -332,6 +403,13 @@ export async function markOut(opts: {
   if (opts.source !== "gate") {
     return { ok: false as const, error: QR_ONLY_ERROR };
   }
+  const susp = await activeSuspension(opts.userId, clock.ymd);
+  if (susp) {
+    await prisma.attendanceEvent.create({
+      data: { userId: opts.userId, ymd: clock.ymd, kind: "deny_suspended", ip: opts.ip, detail: `out:${opts.source}` },
+    });
+    return { ok: false as const, error: suspendedMarkError(susp) };
+  }
   const extra = opts.extraIps || [];
   const onSite = opts.trust ? true : await isOnSite(opts.ip);
   if (!onSite) {
@@ -379,12 +457,19 @@ export async function presencePing(opts: { userId: string; ip: string; extraIps?
 
 export async function presenceSnapshot(userId: string, ip: string, extraIps: string[] = []) {
   const clock = officeClock();
-  const [onSite, leave, day, station] = await Promise.all([
+  const [onSite, leaveRaw, day, station, susp, user] = await Promise.all([
     isOnSite(ip),
     onApprovedLeave(userId, clock.ymd),
     prisma.attendanceDay.findUnique({ where: { userId_ymd: { userId, ymd: clock.ymd } } }),
     prisma.officeStation.findFirst({ where: { userId }, orderBy: { lastSeenAt: "desc" } }),
+    activeSuspension(userId, clock.ymd),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { login: true, lastName: true, firstName: true, role: { select: { code: true } } },
+    }),
   ]);
+  // Suspended staff are treated like leave by nudges / home cards.
+  const leave = leaveRaw || Boolean(susp);
   const cidrs = await officeCidrs();
   return {
     ymd: clock.ymd,
@@ -392,6 +477,7 @@ export async function presenceSnapshot(userId: string, ip: string, extraIps: str
     officeConfigured: cidrs.length > 0,
     weekdayWork: clock.weekdayWork,
     leave,
+    suspended: susp ? { toYmd: susp.toYmd, reason: susp.reason } : null,
     minutes: clock.minutes,
     morningWindow: clock.minutes >= MORNING_FROM && clock.minutes < MORNING_TO,
     eveningWindow: clock.minutes >= EVENING_FROM && clock.minutes < EVENING_TO,
@@ -400,10 +486,17 @@ export async function presenceSnapshot(userId: string, ip: string, extraIps: str
     inSource: day?.inSource || "",
     stationBound: Boolean(station),
     stationMac: station?.mac || "",
+    required: user
+      ? isAttendanceRequired(
+          { login: user.login, lastName: user.lastName, firstName: user.firstName, roleCode: user.role.code },
+          clock.ymd,
+        )
+      : true,
   };
 }
 
 export async function tickPresence() {
+  await import("./holidays").then((m) => m.refreshHolidays()).catch(() => {});
   try {
     const { applyLanPresence } = await import("./office-lan");
     await applyLanPresence();
@@ -418,9 +511,15 @@ export async function tickPresence() {
     select: { id: true, login: true, lastName: true, firstName: true, role: { select: { code: true } } },
   });
   const tracked = active.filter((u) =>
-    onTimesheet({ login: u.login, lastName: u.lastName, firstName: u.firstName, roleCode: u.role.code }),
+    isAttendanceRequired(
+      { login: u.login, lastName: u.lastName, firstName: u.firstName, roleCode: u.role.code },
+      clock.ymd,
+    ),
   );
-  const ids = tracked.map((u) => u.id);
+  const suspended = await suspendedUserIds(clock.ymd);
+  const trackedAll = tracked;
+  const trackedNow = trackedAll.filter((u) => !suspended.has(u.id));
+  const ids = trackedNow.map((u) => u.id);
   if (clock.minutes >= EVENING_FROM && clock.minutes < EVENING_TO) {
     const days = await prisma.attendanceDay.findMany({
       where: { ymd: clock.ymd, userId: { in: ids }, inAt: { not: null }, outAt: null, outRemindedAt: null },
@@ -438,7 +537,7 @@ export async function tickPresence() {
     }
   }
   if (clock.minutes >= 11 * 60 + 5 && clock.minutes < 12 * 60) {
-    for (const u of tracked) {
+    for (const u of trackedNow) {
       if (await onApprovedLeave(u.id, clock.ymd)) continue;
       const day = await prisma.attendanceDay.findUnique({
         where: { userId_ymd: { userId: u.id, ymd: clock.ymd } },
@@ -449,7 +548,7 @@ export async function tickPresence() {
     }
   }
   if (clock.minutes >= 19 * 60 && clock.minutes < 20 * 60) {
-    for (const u of tracked) {
+    for (const u of trackedNow) {
       if (await onApprovedLeave(u.id, clock.ymd)) continue;
       const day = await prisma.attendanceDay.findUnique({
         where: { userId_ymd: { userId: u.id, ymd: clock.ymd } },

@@ -299,7 +299,7 @@ export async function saveLibraryItem(opts: {
 
   const year = new Date().toISOString().slice(0, 4);
   const packDir = path.join(
-    shareRoot(),
+    /* turbopackIgnore: true */ shareRoot(),
     "Library",
     opts.kind,
     year,
@@ -469,7 +469,7 @@ export async function saveLibraryItemFromDisk(opts: {
   const ext = path.extname(opts.originalName).toLowerCase();
   const mime = EXT_MIME[ext] || opts.mime || "application/octet-stream";
   const year = new Date().toISOString().slice(0, 4);
-  const packDir = path.join(shareRoot(), "Library", opts.kind, year, `${safePart(title)}_${Date.now().toString(36)}`);
+  const packDir = path.join(/* turbopackIgnore: true */ shareRoot(), "Library", opts.kind, year, `${safePart(title)}_${Date.now().toString(36)}`);
   await mkdir(/* turbopackIgnore: true */ packDir, { recursive: true });
   const absPath = await copyPackFromPath({ dir: packDir, originalName: opts.originalName, source: opts.sourcePath });
   const originalName = path.basename(opts.originalName).slice(0, 200);

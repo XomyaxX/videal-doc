@@ -15,7 +15,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="vd-page-header mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="font-serif text-3xl tracking-tight text-navy">{title}</h1>
         {subtitle ? <p className="mt-1 text-[15px] text-muted">{subtitle}</p> : null}
@@ -37,7 +37,7 @@ export function Card({
   id?: string;
 }) {
   return (
-    <div id={id} className={cn("scroll-mt-6 rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow)]", className)} style={style}>
+    <div id={id} className={cn("vd-card scroll-mt-6 rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow)]", className)} style={style}>
       {children}
     </div>
   );
@@ -52,8 +52,8 @@ export function Button({ variant = "primary", className, href, children, ...prop
   const styles: Record<string, string> = {
     primary: "bg-navy !text-white hover:bg-navy-2",
     gold: "bg-gold !text-white hover:brightness-110",
-    secondary: "bg-white text-navy border border-line hover:bg-paper",
-    ghost: "bg-transparent text-navy hover:bg-white/60",
+    secondary: "bg-card text-navy border border-line hover:bg-paper",
+    ghost: "bg-transparent text-navy hover:bg-card/60",
     danger: "bg-bad !text-white hover:brightness-110",
   };
   const cls = cn(
@@ -101,7 +101,7 @@ export function Field({
 }
 
 const fieldCls =
-  "w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[15px] outline-none focus:border-gold";
+  "w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[15px] outline-none focus:border-gold";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   const uid = useId();
@@ -126,7 +126,7 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
 
 export function Empty({ title, text }: { title: string; text?: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line bg-white/60 px-6 py-12 text-center">
+    <div className="rounded-2xl border border-dashed border-line bg-card/60 px-6 py-12 text-center">
       <p className="font-serif text-xl text-navy">{title}</p>
       {text ? <p className="mt-2 text-muted">{text}</p> : null}
     </div>

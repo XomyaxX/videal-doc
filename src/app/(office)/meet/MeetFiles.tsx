@@ -69,7 +69,7 @@ function MeetFileViewer({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={hrefOf(f.id)} alt={f.name} className="mx-auto max-h-full max-w-full object-contain" />
         ) : k === "pdf" ? (
-          <iframe title={f.name} src={hrefOf(f.id)} className="h-full w-full rounded-xl bg-white" />
+          <iframe title={f.name} src={hrefOf(f.id)} className="h-full w-full rounded-xl bg-card" />
         ) : k === "docx" ? (
           <DocxPreview src={hrefOf(f.id)} className="h-full" />
         ) : k === "video" ? (
@@ -79,7 +79,7 @@ function MeetFileViewer({
         ) : k === "model3d" ? (
           <ModelPreview src={f.previewFileId ? `${hrefOf(f.id)}?preview=1` : hrefOf(f.id)} tall className="h-full min-h-0 overflow-hidden rounded-xl" />
         ) : (
-          <div className={`flex h-full flex-col items-center justify-center rounded-xl ${dark ? "bg-white/10 text-white" : "bg-white text-navy"}`}>
+          <div className={`flex h-full flex-col items-center justify-center rounded-xl ${dark ? "bg-white/10 text-white" : "bg-card text-navy"}`}>
             <p className="font-serif text-xl">В браузере этот файл не открыть</p>
             <p className="mt-2 text-sm opacity-80">Для 3D в окне нужен GLB или GLTF.</p>
             <a href={hrefOf(f.id)} className="mt-3 font-semibold underline">
@@ -131,7 +131,7 @@ export function MeetFileGrid({ files, dark }: { files: MeetFile[]; dark?: boolea
               key={f.id}
               type="button"
               onClick={() => setOpen(idx)}
-              className={`overflow-hidden rounded-xl text-left ${dark ? "bg-white/10 hover:bg-white/15" : "border border-line bg-white hover:border-gold"}`}
+              className={`overflow-hidden rounded-xl text-left ${dark ? "bg-white/10 hover:bg-white/15" : "border border-line bg-card hover:border-gold"}`}
             >
               <div className={`flex items-center justify-center bg-paper ${dark ? "h-28 bg-black/30" : "h-36"}`}>
                 {thumb ? (

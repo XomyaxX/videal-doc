@@ -10,6 +10,7 @@ import {
   remoteLogTxtHref,
   remoteLogWhere,
   REMOTE_ACTION_LABEL,
+  REMOTE_FILTER_LABEL,
   REMOTE_LOG_LIMIT,
 } from "@/lib/remote-log";
 
@@ -66,14 +67,14 @@ export default async function RemoteLogPage({
             name="q"
             defaultValue={q}
             placeholder="Фамилия, файл, IP, действие"
-            className="w-full rounded-xl border border-line bg-white px-3 py-2.5"
+            className="w-full rounded-xl border border-line bg-card px-3 py-2.5"
           />
         </label>
         <label className="block min-w-[200px]">
           <span className="mb-1 block text-xs font-semibold text-muted">Действие</span>
-          <select name="action" defaultValue={action} className="w-full rounded-xl border border-line bg-white px-3 py-2.5">
+          <select name="action" defaultValue={action} className="w-full rounded-xl border border-line bg-card px-3 py-2.5">
             <option value="">все</option>
-            {Object.entries(REMOTE_ACTION_LABEL).map(([code, label]) => (
+            {Object.entries(REMOTE_FILTER_LABEL).map(([code, label]) => (
               <option key={code} value={code}>
                 {label}
               </option>
@@ -88,7 +89,7 @@ export default async function RemoteLogPage({
       <div className="mb-4 flex flex-wrap gap-2">
         <Link
           href={logHref({ q, action })}
-          className={`rounded-xl px-3 py-2 text-sm font-semibold ${!userId ? "bg-navy !text-white" : "border border-line bg-white text-navy"}`}
+          className={`rounded-xl px-3 py-2 text-sm font-semibold ${!userId ? "bg-navy !text-white" : "border border-line bg-card text-navy"}`}
         >
           Все
         </Link>
@@ -97,7 +98,7 @@ export default async function RemoteLogPage({
             key={p.id}
             href={logHref({ user: p.id, q, action })}
             className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-              userId === p.id ? "bg-navy !text-white" : "border border-line bg-white text-navy"
+              userId === p.id ? "bg-navy !text-white" : "border border-line bg-card text-navy"
             }`}
           >
             {fullName(p)}

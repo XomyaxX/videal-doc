@@ -126,7 +126,7 @@ export function LibraryForm({ parentId = "" }: { parentId?: string }) {
       </label>
 
       {rows.length > 0 ? (
-        <ul className="space-y-1 rounded-xl border border-line bg-white px-3 py-2 text-sm">
+        <ul className="space-y-1 rounded-xl border border-line bg-card px-3 py-2 text-sm">
           {rows.map((row) => (
             <li key={row.key} className="flex items-center justify-between gap-2 py-1">
               <span className="truncate">{row.file.name}</span>

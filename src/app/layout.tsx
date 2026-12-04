@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { PwaRegister } from "@/components/PwaRegister";
+import { themeInitScript } from "@/lib/theme";
+import { UiPrefsSync } from "@/components/UiPrefsSync";
 
 const sans = IBM_Plex_Sans({
   variable: "--font-sans",
@@ -42,9 +44,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" className={`${sans.variable} ${serif.variable} h-full`}>
+    <html lang="ru" className={`${sans.variable} ${serif.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="min-h-full paper-grid">
         <PwaRegister />
+        <UiPrefsSync />
         {children}
       </body>
     </html>

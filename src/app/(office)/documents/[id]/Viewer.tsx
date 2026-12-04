@@ -11,10 +11,10 @@ export function Viewer({ fileId, kind }: { fileId: string; kind?: PreviewKind; d
   if (kind === "image") {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt="" className="max-h-[70vh] w-full rounded-xl bg-white object-contain" />
+      <img src={src} alt="" className="max-h-[70vh] w-full rounded-xl bg-card object-contain" />
     );
   }
   return (
-    <iframe title="Просмотр" src={src} className="h-[70vh] w-full rounded-xl bg-white md:h-[70vh] min-h-[50vh]" />
+    <iframe title="Просмотр" src={src} className="h-[70vh] w-full rounded-xl bg-card md:h-[70vh] min-h-[50vh]" />
   );
 }

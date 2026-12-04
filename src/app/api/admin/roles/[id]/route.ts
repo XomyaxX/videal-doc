@@ -4,6 +4,7 @@ import { userCan } from "@/lib/types";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { ALL_PERMISSION_CODES } from "@/lib/permissions";
+import { revokeCanvasAccessSoon } from "@/lib/canvas-revoke";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -33,5 +34,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     },
   });
   await audit({ userId: session.user.id, action: "role.update", entity: "role", entityId: id });
+  revokeCanvasAccessSoon({}); // коды прав роли (canvas.*) поменялись → сайдкар переоценит все открытые дизайн-файлы
   return NextResponse.json({ ok: true });
 }

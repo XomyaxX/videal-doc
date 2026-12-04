@@ -1,0 +1,59 @@
+.cv-minimap,
+.cv-minimap-toggle {
+  position: absolute;
+  left: 12px;
+  bottom: 76px;
+  z-index: 6;
+  pointer-events: auto;
+}
+.cv-minimap {
+  width: 196px;
+  background: var(--cv-bg-panel, #fff);
+  border: 1px solid var(--cv-border, #e4e4e7);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  color: var(--cv-text, #18181b);
+}
+.cv-minimap-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.cv-minimap-h button,
+.cv-minimap-toggle {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--cv-bg-panel, #fff);
+  border: 1px solid var(--cv-border, #e4e4e7);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.cv-minimap svg {
+  display: block;
+  width: 196px;
+  height: 120px;
+  cursor: crosshair;
+  background: var(--cv-bg, #f4f4f5);
+  touch-action: none;
+}
+.cv-minimap-frame {
+  fill: #fff;
+  stroke: var(--cv-border, #d4d4d8);
+  stroke-width: 1;
+}
+.cv-minimap-frame.is-on {
+  stroke: #0d99ff;
+  stroke-width: 1.5;
+}
+.cv-minimap-camera {
+  fill: rgba(13, 153, 255, 0.14);
+  stroke: #0d99ff;
+  stroke-width: 1.5;
+}

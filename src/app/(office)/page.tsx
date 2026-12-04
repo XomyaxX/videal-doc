@@ -202,6 +202,30 @@ export default async function HomePage() {
         }
       />
 
+      {duty.trash?.id === user.id || duty.clean.some((p) => p.id === user.id) ? (
+        <Link
+          href="/duty"
+          className="mb-4 block rounded-2xl border-4 border-amber-500 bg-amber-100 p-5 text-amber-950 shadow-md hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-100"
+        >
+          <p className="font-serif text-2xl font-bold">
+            Сегодня вы дежурите:{" "}
+            {[
+              duty.trash?.id === user.id ? "Вынос мусора" : "",
+              duty.clean.some((p) => p.id === user.id) ? "Уборка" : "",
+            ]
+              .filter(Boolean)
+              .join(" и ")}
+          </p>
+          <p className="mt-1 text-sm">
+            {duty.todayLabel}
+            {duty.clean.some((p) => p.id === user.id) && duty.clean.length > 1
+              ? ` · вместе с ${duty.clean.filter((p) => p.id !== user.id).map((p) => p.name).join(", ")}`
+              : ""}
+            {" · "}
+            <span className="font-semibold underline">график дежурств →</span>
+          </p>
+        </Link>
+      ) : null}
       <Card>
         <h2 className="font-serif text-xl text-navy">Сделать сейчас</h2>
         {now.length === 0 ? (
@@ -295,29 +319,6 @@ export default async function HomePage() {
               })),
             ]}
             empty="Нет запросов на вас."
-          />
-        </Card>
-      ) : null}
-
-      {duty.trash?.id === user.id || duty.clean.some((p) => p.id === user.id) ? (
-        <Card className="mt-4">
-          <h2 className="font-serif text-xl text-navy">Дежурство</h2>
-          <TaskList
-            items={[
-              ...(duty.trash?.id === user.id
-                ? [{ href: "/duty", title: "Вынос мусора", meta: duty.todayLabel }]
-                : []),
-              ...(duty.clean.some((p) => p.id === user.id)
-                ? [
-                    {
-                      href: "/duty",
-                      title: "Уборка",
-                      meta: duty.clean.map((p) => p.name).join(" · "),
-                    },
-                  ]
-                : []),
-            ]}
-            empty=""
           />
         </Card>
       ) : null}

@@ -5,6 +5,8 @@ import { Button, Card, Field, Input } from "@/components/ui";
 
 export type SettingsPayload = {
   maxUploadMb: number;
+  /** CRM_MAX_UPLOAD_MB из .env сервера: если задан, вложения CRM ограничены им (большие файлы — частями), а не этим полем. */
+  envMaxUploadMb?: number;
   sessionDays: number;
   fnsEnabled: boolean;
   fnsLogin: string;
@@ -59,7 +61,14 @@ export function SettingsForm({ settings }: { settings: SettingsPayload }) {
     >
       <Card className="max-w-lg space-y-4">
         <h2 className="font-serif text-xl text-navy">Система</h2>
-        <Field label="Максимальный размер файла, МБ">
+        <Field
+          label="Максимальный размер файла, МБ"
+          hint={
+            settings.envMaxUploadMb
+              ? `Сейчас действует лимит сервера: ${settings.envMaxUploadMb >= 1024 ? `${Math.round((settings.envMaxUploadMb / 1024) * 10) / 10} ГБ` : `${settings.envMaxUploadMb} МБ`} (CRM_MAX_UPLOAD_MB), большие файлы уходят частями. Это поле — запасное значение.`
+              : undefined
+          }
+        >
           <Input name="maxUploadMb" type="number" defaultValue={settings.maxUploadMb} />
         </Field>
         <Field label="Сессия, дней">

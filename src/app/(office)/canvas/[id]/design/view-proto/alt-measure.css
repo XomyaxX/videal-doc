@@ -1,0 +1,18 @@
+.cv-alt-measures {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.cv-alt-measures line {
+  stroke: #f24822;
+  stroke-width: 1;
+}
+.cv-alt-measures rect {
+  fill: #f24822;
+}
+.cv-alt-measures text {
+  fill: #fff;
+  font-size: 11px;
+  font-family: var(--cv-font, Inter, sans-serif);
+}

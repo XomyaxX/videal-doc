@@ -16,7 +16,7 @@ function die(msg) {
 }
 
 function parseArgs(argv) {
-  const out = { to: "", subject: "", body: "", bodyFile: "" };
+  const out = { to: "", subject: "", body: "", bodyFile: "", dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => argv[++i] || "";
@@ -24,6 +24,7 @@ function parseArgs(argv) {
     else if (a === "--subject") out.subject = next();
     else if (a === "--body-file") out.bodyFile = next();
     else if (a === "--body") out.body = next();
+    else if (a === "--dry-run" || a === "--print-recipients") out.dryRun = true;
   }
   return out;
 }
@@ -109,6 +110,75 @@ function sqliteJson(sql) {
   return JSON.parse(r.stdout || "[]");
 }
 
+/**
+ * Отсечка Людмилы (зеркало MAIL_MUTE_* из src/lib/mail.ts) — на случай, если её адрес
+ * когда-нибудь попадёт в NOTIFY_EMAIL.
+ */
+const MUTE_USER_IDS = ["cmtcvx67o000212mfy0mscbpc"];
+const MUTE_EMAILS = ["l.zalutskaya@list.ru"];
+
+function sqlQuote(s) {
+  return `'${String(s).replace(/'/g, "''")}'`;
+}
+
+/**
+ * Адреса уволенных/удалённых (status='dismissed' OR deletedAt IS NOT NULL) из videal.db,
+ * только чтение (URI mode=ro, без блокировок записи). Адрес, который есть у активного
+ * неудалённого сотрудника, НЕ блокируется (пример: удалённый дубль «администратор» и
+ * активный Гирсов с одним girsovva@…). Возвращает null при ошибке — fail-open.
+ */
+function blockedRecipients() {
+  const sql = `
+    SELECT DISTINCT lower(trim(email)) AS e FROM User
+     WHERE trim(email) != '' AND (status = 'dismissed' OR deletedAt IS NOT NULL)
+       AND lower(trim(email)) NOT IN (
+         SELECT lower(trim(email)) FROM User
+          WHERE trim(email) != '' AND status != 'dismissed' AND deletedAt IS NULL)
+    UNION
+    SELECT lower(trim(email)) FROM User
+     WHERE trim(email) != '' AND id IN (${MUTE_USER_IDS.map(sqlQuote).join(",")});`;
+  const r = spawnSync(
+    "sqlite3",
+    ["-readonly", "-json", "-cmd", ".timeout 3000", `file:${DB}?mode=ro`, sql],
+    { encoding: "utf8", timeout: 15000 },
+  );
+  if (r.error || r.status !== 0) {
+    console.error(
+      `WARN dismissed-filter: videal.db недоступна (${(r.error && r.error.message) || (r.stderr || "").trim() || "rc=" + r.status}); письмо уходит без фильтра`,
+    );
+    return null;
+  }
+  try {
+    const rows = JSON.parse(r.stdout || "[]");
+    const out = new Set(rows.map((x) => String(x.e || "").trim()).filter(Boolean));
+    for (const e of MUTE_EMAILS) out.add(e.toLowerCase());
+    return out;
+  } catch (e) {
+    console.error(`WARN dismissed-filter: не разобран ответ sqlite3 (${e instanceof Error ? e.message : e}); письмо уходит без фильтра`);
+    return null;
+  }
+}
+
+function maskEmail(e) {
+  const [u, d] = String(e).split("@");
+  return `${(u || "").slice(0, 3)}***@${d || ""}`;
+}
+
+function filterRecipients(list) {
+  const blocked = blockedRecipients();
+  if (!blocked) return list;
+  const kept = [];
+  const dropped = [];
+  for (const rcpt of list) {
+    if (blocked.has(rcpt.toLowerCase())) dropped.push(rcpt);
+    else kept.push(rcpt);
+  }
+  if (dropped.length) {
+    console.log(`dismissed-filter: исключено ${dropped.length} (уволен/удалён/mute): ${dropped.map(maskEmail).join(", ")}`);
+  }
+  return kept;
+}
+
 function domainSmtp(email) {
   const domain = String(email.split("@")[1] || "").toLowerCase();
   if (["mail.ru", "bk.ru", "list.ru", "inbox.ru", "internet.ru"].includes(domain)) {
@@ -167,7 +237,17 @@ function accounts(env) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const toList = splitAddresses(`${args.to || ""},${process.env.NOTIFY_EMAIL || ""},${confNotify()}`);
+  const rawList = splitAddresses(`${args.to || ""},${process.env.NOTIFY_EMAIL || ""},${confNotify()}`);
+  const toList = filterRecipients(rawList);
+  if (args.dryRun) {
+    console.log(`dry-run: исходный список: ${rawList.join(", ") || "(пусто)"}`);
+    console.log(`dry-run: ушло бы на: ${toList.join(", ") || "(никому)"}`);
+    process.exit(0);
+  }
+  if (rawList.length && !toList.length) {
+    console.log("dismissed-filter: все получатели исключены, письмо не отправляется");
+    process.exit(0);
+  }
   const subject = (args.subject || "").trim();
   let body = args.body || "";
   if (args.bodyFile) body = readFileSync(args.bodyFile, "utf8");

@@ -13,7 +13,7 @@ import { fullName } from "@/lib/names";
 import { gateBgMeta } from "@/lib/gate-bg";
 
 export default async function SettingsPage() {
-  await requirePermission("admin.settings");
+  const me = await requirePermission("admin.settings");
   const [s, publicUrl, people, gateBg] = await Promise.all([
     prisma.appSettings.findUnique({ where: { id: "default" } }),
     readPublicUrl(),
@@ -35,7 +35,7 @@ export default async function SettingsPage() {
           v: gateBg?.v || 0,
         }}
       />
-      <PublicUrlBlock initialUrl={publicUrl} />
+      <PublicUrlBlock initialReady={Boolean(publicUrl)} canReveal={me.roleCode === "superadmin"} />
       <OfficeNetCard />
       <OfficeLanCard people={people.map((p) => ({ id: p.id, name: fullName(p) }))} />
       <ChatKeyCard />
@@ -49,6 +49,7 @@ export default async function SettingsPage() {
       <SettingsForm
         settings={{
           maxUploadMb: s?.maxUploadMb ?? 32,
+          envMaxUploadMb: Number(process.env.CRM_MAX_UPLOAD_MB || 0) || 0,
           sessionDays: s?.sessionDays ?? 30,
           fnsEnabled: s?.fnsEnabled ?? false,
           fnsLogin: s?.fnsLogin || "",

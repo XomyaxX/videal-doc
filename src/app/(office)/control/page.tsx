@@ -2,11 +2,16 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader, Card, Button, Pill } from "@/components/ui";
-import { officeYmd, officeClock, fmtTimeOmsk, fmtDate, officeWeekMonday, addYmd } from "@/lib/dates";
+import { officeYmd, officeClock, officeHm, fmtTimeOmsk, fmtDate, officeWeekMonday, addYmd } from "@/lib/dates";
 import { fullName } from "@/lib/names";
-import { attendanceSourceLabel, flagLabel, leaveCoversYmd, leaveShort, LEAVE_TYPES, onTimesheet } from "@/lib/presence";
+import { suspendedOn, suspensionsInRange } from "@/lib/suspension";
+import { holidayOn } from "@/lib/holiday-days";
+import { refreshHolidays } from "@/lib/holidays";
+import { flagLabel, leaveCoversYmd, leaveShort, LEAVE_TYPES, isAttendanceRequired, isAttendanceRequiredInRange } from "@/lib/presence";
 import { FlagOk } from "./FlagOk";
 import { ControlSearch } from "./ControlSearch";
+import { DayTimeEdit } from "./DayTimeEdit";
+import { TimesheetExportDialog } from "./TimesheetExportDialog";
 import { USER_SAFE_SELECT } from "@/lib/user-public";
 import { Avatar } from "@/components/Avatar";
 import { STAGE_LABEL, STATUS_LABEL, STATUS_PILL } from "@/lib/prod";
@@ -48,7 +53,7 @@ function labelOf(t: TaskRow) {
 }
 
 function tabCls(on: boolean) {
-  return `rounded-xl px-3 py-2 text-sm font-semibold ${on ? "bg-navy !text-white" : "border border-line bg-white text-navy hover:border-gold"}`;
+  return `rounded-xl px-3 py-2 text-sm font-semibold ${on ? "bg-navy !text-white" : "border border-line bg-card text-navy hover:border-gold"}`;
 }
 
 function hit(q: string, parts: Array<string | null | undefined>) {
@@ -59,6 +64,16 @@ function hit(q: string, parts: Array<string | null | undefined>) {
     .join(" ")
     .toLocaleLowerCase("ru")
     .includes(n);
+}
+
+function markText(inAt: Date | null, outAt: Date | null, outSource: string) {
+  const inn = inAt ? fmtTimeOmsk(inAt) : "";
+  const out = outAt ? fmtTimeOmsk(outAt) : "";
+  const forgot = outAt && outSource === "forgot" ? " забыл" : "";
+  if (inn && out) return `${inn}–${out}${forgot}`;
+  if (inn) return `${inn}–`;
+  if (out) return `уход ${out}${forgot}`;
+  return "";
 }
 
 function hrefFor(opts: { tab: Tab; from: string; to: string; q: string }) {
@@ -76,7 +91,8 @@ export default async function ControlPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; tab?: string; q?: string }>;
 }) {
-  await requirePermission("presence.review");
+  const me = await requirePermission("presence.review");
+  const canEditDay = me.roleCode === "superadmin";
   const sp = await searchParams;
   const rawFrom =
     sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from)
@@ -140,6 +156,8 @@ export default async function ControlPage({
       select: { authorId: true, type: true, payloadJson: true },
     }),
   ]);
+  const susps = await suspensionsInRange(from, to);
+  await refreshHolidays();
 
   const lanOnline = new Set(
     stations.filter((s) => stationOnline(s.lastSeenAt)).map((s) => s.userId),
@@ -207,13 +225,52 @@ export default async function ControlPage({
     return hit(q, [person ? fullName(person) : "", STAGE_LABEL[t.stage], labelOf(t)]);
   });
   const flagsOwn = flags.filter((f) =>
-    onTimesheet({ login: f.user.login, lastName: f.user.lastName, firstName: f.user.firstName, roleCode: f.user.role.code }),
+    isAttendanceRequired(
+      { login: f.user.login, lastName: f.user.lastName, firstName: f.user.firstName, roleCode: f.user.role.code },
+      f.ymd,
+    ),
   );
   const flagsHit = flagsOwn.filter((f) => hit(q, [fullName(f.user), flagLabel(f.kind), f.detail, f.ymd]));
   const timePeople = people.filter((p) =>
-    onTimesheet({ login: p.login, lastName: p.lastName, firstName: p.firstName, roleCode: p.role.code }),
+    isAttendanceRequiredInRange(
+      { login: p.login, lastName: p.lastName, firstName: p.firstName, roleCode: p.role.code },
+      from,
+      to,
+    ),
   );
-  const timeHit = timePeople.filter((p) => hit(q, [fullName(p), p.login, p.position?.name, p.department?.name]));
+  const listed = new Set(timePeople.map((p) => p.id));
+  const historyPeople = canEditDay
+    ? [...new Map(days.filter((d) => !listed.has(d.userId)).map((d) => [d.userId, d.user])).values()].sort(
+        (a, b) => a.lastName.localeCompare(b.lastName, "ru") || a.firstName.localeCompare(b.firstName, "ru"),
+      )
+    : [];
+  const sheetPeople = [
+    ...timePeople.map((p) => ({
+      id: p.id,
+      login: p.login,
+      lastName: p.lastName,
+      firstName: p.firstName,
+      middleName: p.middleName,
+      status: p.status,
+      positionName: p.position?.name || "",
+      departmentName: p.department?.name || "",
+      roleCode: p.role.code,
+    })),
+    ...historyPeople.map((p) => ({
+      id: p.id,
+      login: p.login,
+      lastName: p.lastName,
+      firstName: p.firstName,
+      middleName: p.middleName,
+      status: p.status,
+      positionName: "",
+      departmentName: "",
+      roleCode: "",
+    })),
+  ];
+  const timeHit = sheetPeople.filter((p) =>
+    hit(q, [fullName(p), p.login, p.positionName, p.departmentName, p.status]),
+  );
 
   const ymds: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) ymds.push(d);
@@ -223,7 +280,7 @@ export default async function ControlPage({
     { id: "review", label: "На проверке", count: review.length },
     { id: "late", label: "Просрочки", count: late.length },
     { id: "flags", label: "Отклонения", count: flagsOwn.length },
-    { id: "time", label: "Табель", count: timePeople.length },
+    { id: "time", label: "Табель", count: sheetPeople.length },
   ];
   const tabs = tabMeta.filter((t) => VISIBLE_TABS.includes(t.id));
 
@@ -236,6 +293,11 @@ export default async function ControlPage({
   };
 
   const showWeek = tab === "flags" || tab === "time";
+  const exportDepartments = await prisma.department.findMany({
+    where: { deletedAt: null },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
 
   return (
     <div>
@@ -244,14 +306,15 @@ export default async function ControlPage({
         subtitle="Кто на месте и табель. На телевизоре: http://192.168.1.51/qr"
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button href={`/api/duty/pdf?kind=journal&week=${from}`} variant="secondary">
-              Журнал PDF
-            </Button>
+            <TimesheetExportDialog
+              defaultMonth={officeYmd().slice(0, 7)}
+              departments={exportDepartments.map((d) => ({ id: d.id, name: d.name }))}
+            />
             <a
               href={GATE_SCREEN_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[15px] font-semibold text-navy"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-card px-4 py-2.5 text-[15px] font-semibold text-navy"
             >
               Экран на входе
             </a>
@@ -305,10 +368,13 @@ export default async function ControlPage({
                       </p>
                       <p className="mt-1 text-xs text-muted">
                         {att?.inAt
-                          ? `сегодня ${fmtTimeOmsk(att.inAt)}${att.outAt ? `–${fmtTimeOmsk(att.outAt)}` : ""}${
-                              att.inSource ? ` · ${attendanceSourceLabel(att.inSource)}` : ""
-                            }`
-                          : "сегодня не отмечен"}
+                          ? `сегодня ${fmtTimeOmsk(att.inAt)}${att.outAt ? `–${fmtTimeOmsk(att.outAt)}` : ""}`
+                          : isAttendanceRequired(
+                                { login: p.login, lastName: p.lastName, firstName: p.firstName, roleCode: p.role.code },
+                                today,
+                              )
+                            ? "сегодня не отмечен"
+                            : "отметка не требуется"}
                         {lanOnline.has(p.id) ? " · ПК в сети" : ""}
                       </p>
                     </div>
@@ -443,6 +509,11 @@ export default async function ControlPage({
       {tab === "time" ? (
         <Card className="overflow-x-auto">
           <h2 className="font-serif text-xl text-navy">Табель</h2>
+          {canEditDay ? (
+            <p className="mt-1 text-sm text-muted">
+              Правка прихода и ухода — только суперадмин. Пустое поле стирает отметку, время омское.
+            </p>
+          ) : null}
           {timeHit.length === 0 ? (
             <p className="mt-3 text-sm text-muted">{q ? `Никого не нашлось по запросу «${q}».` : "Никого."}</p>
           ) : (
@@ -460,29 +531,50 @@ export default async function ControlPage({
               <tbody>
                 {timeHit.map((p) => (
                   <tr key={p.id} className="border-t border-line">
-                    <td className="py-2 pr-3 font-semibold text-navy">{fullName(p)}</td>
+                    <td className="py-2 pr-3 align-top font-semibold text-navy">
+                      {fullName(p)}
+                      {p.status !== "active" ? (
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          {p.status === "dismissed" ? "уволен" : p.status}
+                        </span>
+                      ) : null}
+                    </td>
                     {ymds.map((d) => {
                       const row = byUser.get(p.id)?.get(d);
                       const rest = !officeClock(new Date(`${d}T12:00:00+06:00`)).weekdayWork;
                       const away = (leaveByUser.get(p.id) || []).find((r) => leaveCoversYmd(r.type, r.payloadJson, d));
-                      const awayLabel = away ? leaveShort(away.type) : "";
+                      const awayLabel = away
+                        ? leaveShort(away.type)
+                        : suspendedOn(susps, p.id, d) && (!rest || holidayOn(d)?.dayOff)
+                          ? "отстр."
+                          : holidayOn(d)?.dayOff
+                            ? "праздн."
+                            : "";
+                      const marked = Boolean(row?.inAt || row?.outAt);
                       return (
-                        <td key={d} className={`px-1 py-2 ${rest ? "bg-paper-2/60 text-muted" : ""}`}>
-                          {row?.inAt ? (
+                        <td key={d} className={`px-1 py-2 align-top ${rest ? "bg-paper-2/60 text-muted" : ""}`}>
+                          {marked && row ? (
                             <span>
-                              {fmtTimeOmsk(row.inAt)}
-                              {row.outAt ? `–${fmtTimeOmsk(row.outAt)}${row.outSource === "forgot" ? " забыл" : ""}` : "–"}
-                              {row.inSource ? (
-                                <span className="ml-1 text-xs text-muted">{attendanceSourceLabel(row.inSource)}</span>
-                              ) : null}
+                              {markText(row.inAt, row.outAt, row.outSource)}
                             </span>
                           ) : awayLabel ? (
                             <span className="text-navy">{awayLabel}</span>
                           ) : rest ? (
                             "—"
-                          ) : (
+                          ) : isAttendanceRequired(
+                              { login: p.login, lastName: p.lastName, firstName: p.firstName, roleCode: p.roleCode },
+                              d,
+                            ) ? (
                             <Pill tone="wait">нет</Pill>
-                          )}
+                          ) : null}
+                          {canEditDay ? (
+                            <DayTimeEdit
+                              userId={p.id}
+                              ymd={d}
+                              inHm={row?.inAt ? officeHm(row.inAt) : ""}
+                              outHm={row?.outAt ? officeHm(row.outAt) : ""}
+                            />
+                          ) : null}
                         </td>
                       );
                     })}

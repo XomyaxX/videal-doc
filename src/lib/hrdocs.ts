@@ -1,11 +1,27 @@
 import { inferGender } from "./gender";
+import { isOfficeYmd, officeYmd } from "./dates";
+
+export const RESIGN_TYPE = "resign";
+export const RESIGN_NOTICE_CALENDAR_DAYS = 14;
 
 export const HR_TYPES: {
   id: string;
   name: string;
   title: string;
   fields: Array<
-    "date" | "dateTo" | "from" | "to" | "reason" | "body" | "subject" | "basis" | "arrived" | "due" | "notifyReason" | "makeup"
+    | "date"
+    | "dateTo"
+    | "from"
+    | "to"
+    | "reason"
+    | "body"
+    | "subject"
+    | "basis"
+    | "arrived"
+    | "due"
+    | "notifyReason"
+    | "makeup"
+    | "lastDay"
   >;
 }[] = [
   {
@@ -68,7 +84,30 @@ export const HR_TYPES: {
     title: "Заявление о работе вне офиса",
     fields: ["from", "to", "reason"],
   },
+  {
+    id: "resign",
+    name: "Увольнение (по собственному желанию)",
+    title: "Заявление на увольнение по собственному желанию",
+    fields: ["lastDay", "reason"],
+  },
 ];
+
+export const HR_WITHDRAWN = "withdrawn";
+
+/** Статусы, из которых автор может отозвать заявление. */
+export const HR_REVOCABLE_STATUSES = ["review"] as const;
+
+/** Статусы, из которых автор может отправить заявление руководителю. */
+export const HR_SUBMITTABLE_STATUSES = ["draft", "signed", "rework"] as const;
+
+/** Статусы, из которых руководитель может принять, отклонить или вернуть заявление. */
+export const HR_DECIDABLE_STATUSES = ["review"] as const;
+
+export function hrStatusUpdateConflict(action: "withdraw" | "submit" | "decide"): string {
+  if (action === "withdraw") return "Отозвать можно только заявление на рассмотрении";
+  if (action === "submit") return "Отправить можно только черновик, подписанное или возвращённое заявление";
+  return "Решение можно принять только по заявлению на рассмотрении";
+}
 
 export const HR_STATUS: Record<string, { label: string; tone: "draft" | "wait" | "ok" | "warn" | "bad" }> = {
   draft: { label: "Черновик", tone: "draft" },
@@ -77,7 +116,11 @@ export const HR_STATUS: Record<string, { label: string; tone: "draft" | "wait" |
   accepted: { label: "Согласовано", tone: "ok" },
   rejected: { label: "Отклонено", tone: "bad" },
   rework: { label: "На доработке", tone: "warn" },
+  withdrawn: { label: "Отозвано", tone: "draft" },
 };
+
+/** Статусы во входящих руководителя. withdrawn в очередь не входит. */
+export const HR_INBOX_STATUSES = ["review", "accepted", "rejected", "rework"] as const;
 
 export const HR_BASIS = [
   { id: "overtime", label: "за ранее отработанное время" },
@@ -87,6 +130,69 @@ export const HR_BASIS = [
 
 export function hrType(id: string) {
   return HR_TYPES.find((t) => t.id === id);
+}
+
+/** Календарная дата office YYYY-MM-DD плюс N календарных дней (без сдвига часового пояса). */
+export function addOfficeCalendarDays(ymd: string, days: number): string {
+  if (!isOfficeYmd(ymd)) throw new Error("Неверная дата");
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+/** Последний рабочий день по умолчанию: сегодня (Asia/Omsk) + 14 календарных дней, ст. 80 ТК РФ. */
+export function defaultLastWorkingDay(now = new Date()): string {
+  return addOfficeCalendarDays(officeYmd(now), RESIGN_NOTICE_CALENDAR_DAYS);
+}
+
+/** Последний рабочий день раньше, чем сегодня+14 (Asia/Omsk). Не блокирует отправку. */
+export function isResignShortNotice(lastDay: string, now = new Date()): boolean {
+  const day = String(lastDay || "").trim();
+  if (!isOfficeYmd(day)) return false;
+  return day < defaultLastWorkingDay(now);
+}
+
+export const RESIGN_SHORT_NOTICE_HINT = "по согласованию с работодателем";
+
+/** Автор может отозвать только своё заявление в статусе review. */
+export function revokeHrGuard(
+  actorId: string,
+  row: { authorId: string; status: string },
+): { ok: true } | { ok: false; status: 403 | 409; error: string } {
+  if (actorId !== row.authorId) {
+    return { ok: false, status: 403, error: "Нельзя отозвать чужое заявление" };
+  }
+  if (!(HR_REVOCABLE_STATUSES as readonly string[]).includes(row.status)) {
+    return { ok: false, status: 409, error: hrStatusUpdateConflict("withdraw") };
+  }
+  return { ok: true };
+}
+
+export function validateHrPayload(
+  type: string,
+  payload: Record<string, string>,
+  now = new Date(),
+): string | null {
+  if (type !== RESIGN_TYPE) return null;
+  const lastDay = String(payload.lastDay || "").trim();
+  const reason = String(payload.reason || "").trim();
+  if (!isOfficeYmd(lastDay)) return "Укажите дату последнего рабочего дня";
+  if (lastDay < officeYmd(now)) return "Дата последнего рабочего дня не может быть в прошлом";
+  if (!reason) return "Укажите основание";
+  if (reason.length > 2000) return "Основание слишком длинное";
+  return null;
+}
+
+/**
+ * Подача и согласование заявления, включая увольнение по собственному желанию,
+ * не меняют статус/доступ сотрудника и не создают обходной лист, письма третьим лицам
+ * или иные кадровые автоматические действия. Это по-прежнему ручное решение.
+ */
+export function hrApprovalTouchesEmployment(_type: string): false {
+  return false;
 }
 
 export function ruDate(iso: string) {
@@ -162,7 +268,7 @@ export function letterBody(type: string, p: Record<string, string>, who?: Letter
         `Прошу предоставить отпуск без сохранения заработной платы с ${ruDate(p.from)} по ${ruDate(p.to)}${p.reason ? ` по причине: ${p.reason}` : ""}.`,
       ];
     case "vacation":
-      return [`Прошу предоставить ежегодный оплачиваемый отпуск с ${ruDate(p.from)} по ${ruDate(p.to)}.`]
+      return [`Прошу предоставить ежегодный оплачиваемый отпуск с ${ruDate(p.from)} по ${ruDate(p.to)}.`];
     case "study_leave":
       return [`Прошу предоставить учебный отпуск с ${ruDate(p.from)} по ${ruDate(p.to)}.`];
     case "sick":
@@ -199,6 +305,11 @@ export function letterBody(type: string, p: Record<string, string>, who?: Letter
       return [
         `Прошу разрешить работу вне офиса с ${ruDate(p.from)} по ${ruDate(p.to)}${p.reason ? ` (${p.reason})` : ""}.`,
       ];
+    case "resign":
+      return [
+        `Прошу уволить меня по собственному желанию в соответствии со статьёй 80 Трудового кодекса Российской Федерации. Последний рабочий день — ${ruDate(p.lastDay)}.`,
+        p.reason ? `Основание: ${p.reason}.` : "",
+      ].filter(Boolean);
     default:
       return [p.body || p.reason || ""];
   }

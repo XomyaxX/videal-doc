@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { Button, Card, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
+import { suspendedOn, suspensionsInRange } from "@/lib/suspension";
+import { holidayOn, isOfficeWorkday } from "@/lib/holiday-days";
+import { refreshHolidays } from "@/lib/holidays";
 import { canEditDuty, dutyForWeek, upcomingCleanDays, upcomingWorkdays, weekdayIso, type DutyPerson } from "@/lib/duty";
 import { DutyEditor } from "./DutyEditor";
 import { officeYmd } from "@/lib/dates";
@@ -53,11 +56,18 @@ function DutyNow({
 export default async function DutyPage() {
   const user = await requireUser();
   if (user.roleCode === "remote") redirect("/forbidden");
+  await refreshHolidays();
   const now = officeYmd();
   const cur = await dutyForWeek(now);
-  const trashDays = upcomingWorkdays(cur.men, now, 20, cur.overrides);
-  const cleanDays = upcomingCleanDays(cur.women, now, 16, cur.overrides);
-  const weekend = weekdayIso(now) > 5;
+  const trashRaw = upcomingWorkdays(cur.men, now, 20, cur.overrides, cur.epochs?.trash);
+  const cleanRaw = upcomingCleanDays(cur.women, now, 16, cur.overrides, cur.epochs?.clean);
+  const susps = await suspensionsInRange(trashRaw[0]?.ymd || now, "9999-12-31");
+  // Отстранённые: слот пуст, авто-переназначения нет.
+  const trashDays = trashRaw.map((r) => (r.person && suspendedOn(susps, r.person.id, r.ymd) ? { ...r, person: null } : r));
+  const cleanDays = cleanRaw.map((r) => ({ ...r, people: r.people.filter((p) => !suspendedOn(susps, p.id, r.ymd)) }));
+  const holiday = holidayOn(now);
+  const weekend = weekdayIso(now) > 5 || !isOfficeWorkday(now);
+  const weekendText = holiday?.dayOff ? `Сегодня праздник: ${holiday.title}` : "Сегодня выходной";
 
   return (
     <div>
@@ -74,7 +84,7 @@ export default async function DutyPage() {
         <DutyNow
           title="Вынос мусора"
           people={cur.trash ? [cur.trash] : []}
-          empty={weekend ? "Сегодня выходной" : "Нет мужчин в ротации"}
+          empty={weekend ? weekendText : "Нет мужчин в ротации"}
           pdf="/api/duty/pdf?kind=trash"
           period={cur.todayLabel}
           meId={user.id}
@@ -84,7 +94,7 @@ export default async function DutyPage() {
           people={cur.clean}
           empty={
             weekend
-              ? "Сегодня выходной"
+              ? weekendText
               : cur.women.length
                 ? "Уборка по вторникам и пятницам"
                 : "Нет женщин в ротации"
@@ -102,6 +112,7 @@ export default async function DutyPage() {
         overrides={cur.overrides}
         trashDays={trashDays}
         cleanDays={cleanDays}
+        pending={cur.pending}
       />
     </div>
   );

@@ -5,8 +5,9 @@ import path from "path";
 import { Readable } from "stream";
 import { NextResponse } from "next/server";
 import { planRelatedZip } from "./blend-links";
-import { fillRelatedZip, remapTmpDir } from "./blend-remap";
-import { assertInside } from "./files";
+import { fillRelatedZipV2, freeBytes, neededBytes } from "./related-zip-build";
+import { assertInside, fileRoot } from "./files";
+import { JOB_MARK, RELATED_SWEEP_EVERY_MS, dropJob, makeJobDir, sweepJobs, sweepOrphanDirs, trackServe } from "./related-zip-ttl";
 
 export type RelatedJobPublic = {
   id: string;
@@ -17,6 +18,7 @@ export type RelatedJobPublic = {
   bytes?: number;
   name?: string;
   error?: string;
+  warnings?: string[];
 };
 
 type RelatedJob = {
@@ -34,9 +36,16 @@ type RelatedJob = {
   zipBytes?: number;
   abortFlag: { aborted: boolean };
   createdAt: number;
+  readyAt?: number;
+  touchedAt?: number;
+  deliveredAt?: number;
+  /** Сколько отдач файла идёт прямо сейчас — такое задание не чистится. */
+  serving: number;
+  dropWhenIdle?: boolean;
+  warnings?: string[];
 };
 
-const g = globalThis as unknown as { vdRelatedJobs?: Map<string, RelatedJob> };
+const g = globalThis as unknown as { vdRelatedJobs?: Map<string, RelatedJob>; vdRelatedSweep?: ReturnType<typeof setInterval> };
 
 function jobs() {
   if (!g.vdRelatedJobs) g.vdRelatedJobs = new Map();
@@ -53,6 +62,7 @@ export function publicJob(job: RelatedJob): RelatedJobPublic {
     bytes: job.zipBytes,
     name: job.zipName,
     error: job.error,
+    warnings: job.warnings?.length ? job.warnings.slice(0, 20) : undefined,
   };
 }
 
@@ -67,36 +77,55 @@ async function cleanTmp(tmp: string) {
   await rm(/* turbopackIgnore: true */ tmp, { recursive: true, force: true }).catch(() => {});
 }
 
-function pruneJobs() {
-  const now = Date.now();
-  for (const [id, job] of jobs()) {
-    if (now - job.createdAt < 40 * 60 * 1000) continue;
-    job.abortFlag.aborted = true;
-    void cleanTmp(job.tmp);
-    jobs().delete(id);
+/** Чистка по TTL: готовые — 2 ч с готовности/повторного запроса или 15 мин после полной отдачи, сборка — 2 ч; отдающиеся — никогда. */
+export async function sweepRelatedJobs(now = Date.now()) {
+  return sweepJobs(jobs(), now);
+}
+
+/** При старте сервиса и раз в 10 мин: задания в памяти + сироты прошлых запусков в tmp-remap. */
+export async function sweepRelatedTmp(now = Date.now()) {
+  const jobsDropped = await sweepRelatedJobs(now);
+  const dirsDropped = await sweepOrphanDirs(fileRoot(), now);
+  if (jobsDropped.length || dirsDropped.length) {
+    console.log(`related-zip sweep: jobs ${jobsDropped.length}, orphan dirs ${dirsDropped.length}`);
   }
+  return { jobsDropped, dirsDropped };
+}
+
+export function startRelatedSweeper() {
+  if (g.vdRelatedSweep) return;
+  void sweepRelatedTmp().catch((e) => console.error("related-zip sweep", e));
+  g.vdRelatedSweep = setInterval(() => {
+    void sweepRelatedTmp().catch((e) => console.error("related-zip sweep", e));
+  }, RELATED_SWEEP_EVERY_MS);
+  g.vdRelatedSweep.unref?.();
 }
 
 export async function abortRelatedJob(id: string, userId: string) {
   const job = getRelatedJob(id, userId);
   if (!job) return false;
-  job.abortFlag.aborted = true;
-  job.status = "abort";
-  job.hint = "Отменено";
-  await cleanTmp(job.tmp);
-  job.tmp = "";
-  jobs().delete(id);
+  if (job.status === "run") {
+    job.status = "abort";
+    job.hint = "Отменено";
+  }
+  await dropJob(jobs(), job);
   return true;
 }
 
 export async function startRelatedJob(opts: { userId: string; rel: string }) {
-  pruneJobs();
+  startRelatedSweeper();
+  await sweepRelatedJobs();
   for (const job of jobs().values()) {
-    if (job.userId === opts.userId && job.rel === opts.rel && (job.status === "run" || job.status === "ready")) return job;
+    if (job.userId === opts.userId && job.rel === opts.rel && (job.status === "run" || job.status === "ready")) {
+      job.touchedAt = Date.now();
+      job.deliveredAt = undefined;
+      return job;
+    }
   }
-  const tmp = await remapTmpDir();
+  const id = randomUUID();
+  const tmp = await makeJobDir(fileRoot(), id);
   const job: RelatedJob = {
-    id: randomUUID(),
+    id,
     userId: opts.userId,
     rel: opts.rel,
     status: "run",
@@ -106,6 +135,7 @@ export async function startRelatedJob(opts: { userId: string; rel: string }) {
     tmp,
     abortFlag: { aborted: false },
     createdAt: Date.now(),
+    serving: 0,
   };
   jobs().set(job.id, job);
   void runRelatedJob(job);
@@ -117,7 +147,7 @@ type ZipBuilder = {
   finalize: () => Promise<void> | void;
   pipe: (s: NodeJS.WritableStream) => unknown;
   on: (ev: string, fn: (err: Error) => void) => unknown;
-  file: (abs: string, opts: { name: string }) => unknown;
+  file: (abs: string, opts: { name: string; store?: boolean }) => unknown;
   append: (data: string | Buffer, opts: { name: string }) => unknown;
 };
 
@@ -127,12 +157,17 @@ async function runRelatedJob(job: RelatedJob) {
     const plan = await planRelatedZip(job.rel);
     if (job.abortFlag.aborted) throw new Error("Отменено");
     job.zipName = `${plan.name}.zip`;
+    const need = neededBytes(plan.files);
+    const free = await freeBytes(job.tmp);
+    if (free < need) {
+      throw new Error(`Мало места на сервере для архива: нужно ${(need / 1024 ** 3).toFixed(1)} ГБ, свободно ${(free / 1024 ** 3).toFixed(1)} ГБ`);
+    }
     job.phase = "remap";
-    job.pct = 5;
+    job.pct = 3;
     job.hint = "Готовлю файлы";
     const archiver = (await import("archiver")).default;
     const zipAbs = assertInside(job.tmp, path.join(job.tmp, "out.zip"));
-    const built = archiver("zip", { zlib: { level: 1 } }) as unknown as ZipBuilder;
+    const built = archiver("zip", { store: true } as { zlib?: { level?: number } }) as unknown as ZipBuilder;
     archive = built;
     const output = createWriteStream(/* turbopackIgnore: true */ zipAbs);
     const done = new Promise<void>((resolve, reject) => {
@@ -140,33 +175,45 @@ async function runRelatedJob(job: RelatedJob) {
       output.on("error", reject);
       built.on("error", reject);
     });
+    const total = Math.max(plan.bytes, 1);
+    (built as unknown as { on: (ev: string, fn: (p: { fs?: { processedBytes?: number } }) => void) => unknown }).on(
+      "progress",
+      (p) => {
+        if (job.abortFlag.aborted || job.phase !== "zip") return;
+        const got = p.fs?.processedBytes || 0;
+        job.pct = 40 + Math.min(58, Math.round((got / total) * 58));
+        job.hint = `Пакую ${Math.round(got / 1024 ** 2)} из ${Math.round(total / 1024 ** 2)} МБ`;
+      },
+    );
     built.pipe(output);
-    await fillRelatedZip(built, job.rel, plan.files, job.tmp, job.abortFlag, (p) => {
+    const manifest = await fillRelatedZipV2(built, plan, job.tmp, job.abortFlag, (p) => {
       if (job.abortFlag.aborted) return;
       if (p.phase === "remap") {
         job.phase = "remap";
-        job.pct = 8 + Math.round((p.index / Math.max(p.total, 1)) * 72);
-        job.hint = `.blend ${p.index} из ${p.total}`;
+        job.pct = 3 + Math.round((p.index / Math.max(p.total, 1)) * 27);
+        job.hint = `Перепривязываю пути: .blend ${p.index} из ${p.total}${p.hint ? ` (${p.hint})` : ""}`;
       } else {
-        job.pct = 6;
-        job.hint = "Пакую файлы";
+        job.pct = 30 + Math.round((p.index / Math.max(p.total, 1)) * 10);
+        job.hint = `Проверяю файлы ${p.index} из ${p.total}`;
       }
     });
+    job.warnings = manifest.warnings;
     if (job.abortFlag.aborted) throw new Error("Отменено");
     job.phase = "zip";
-    job.pct = 90;
-    job.hint = "Закрываю архив";
+    job.pct = Math.max(job.pct, 40);
+    job.hint = "Пакую файлы";
     await built.finalize();
     await done;
     if (job.abortFlag.aborted) throw new Error("Отменено");
     const leftover = await readdir(/* turbopackIgnore: true */ job.tmp);
     for (const name of leftover) {
-      if (name === "out.zip") continue;
+      if (name === "out.zip" || name === JOB_MARK) continue;
       await rm(/* turbopackIgnore: true */ path.join(job.tmp, name), { recursive: true, force: true }).catch(() => {});
     }
     const st = await stat(/* turbopackIgnore: true */ zipAbs);
     job.zipAbs = zipAbs;
     job.zipBytes = st.size;
+    job.readyAt = Date.now();
     job.status = "ready";
     job.phase = "ready";
     job.pct = 100;
@@ -199,6 +246,7 @@ export async function relatedJobFileResponse(job: RelatedJob) {
   }
   const st = await stat(/* turbopackIgnore: true */ job.zipAbs);
   const node = createReadStream(/* turbopackIgnore: true */ job.zipAbs);
+  trackServe(job, node, st.size);
   const name = job.zipName || "related.zip";
   return new NextResponse(Readable.toWeb(node) as unknown as ReadableStream, {
     headers: {

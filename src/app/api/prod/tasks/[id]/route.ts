@@ -5,6 +5,7 @@ import { userCan } from "@/lib/types";
 import { applyStatus, setTaskAssignees, setTaskBrief, setTaskDiskDir, taskInclude } from "@/lib/prod-server";
 import { PROD_STATUSES, canLeadProd, canSeeProdTask, type ProdStatus } from "@/lib/prod";
 import { USER_SAFE_SELECT } from "@/lib/user-public";
+import { applyPipeStatus } from "@/lib/pipe-server";
 
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -44,6 +45,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     return NextResponse.json({ error: "Неизвестный статус" }, { status: 400 });
   }
   try {
+    const kindRow = await prisma.task.findUnique({ where: { id }, select: { kind: true } });
+    if (kindRow?.kind === "pipe") {
+      // pipe-задачи: статус через единый путь Пайплайна (isPipeManager / crew), прочие поля — только в Пайплайне
+      if (!hasStatus) return NextResponse.json({ error: "Редактируйте задачу в Пайплайне" }, { status: 400 });
+      await applyPipeStatus(session.user, id, status);
+      return NextResponse.json({ ok: true });
+    }
     if (hasTitle) {
       const task = await prisma.task.findUnique({
         where: { id },

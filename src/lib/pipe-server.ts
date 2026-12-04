@@ -1,8 +1,12 @@
+import { asSize } from "./file-size";
 import { prisma } from "./prisma";
 import { fullName } from "./names";
 import { userCan } from "./types";
 import type { SessionUser } from "./types";
+import type { Prisma } from "@prisma/client";
 import {
+  PIPE_MANAGER_STATUSES,
+  PIPE_WORKER_STATUSES,
   defaultPipeDept,
   isPipeDept,
   isPipeManager,
@@ -41,7 +45,7 @@ export type PipeDeskPayload = {
       assigneeNames: string[];
       chapterId: string | null;
       groupId: string | null;
-      files: { id: string; name: string }[];
+      files: { id: string; name: string; mimeType: string; size?: number }[];
     }[];
   }[];
 };
@@ -61,7 +65,7 @@ type PipeTaskRow = {
   assignee: { lastName: string; firstName: string; middleName: string | null } | null;
   helper: { lastName: string; firstName: string; middleName: string | null } | null;
   crew: { user: { id: string; lastName: string; firstName: string; middleName: string | null } }[];
-  files: { id: string; originalName: string }[];
+  files: { id: string; originalName: string; mimeType: string; size?: number | bigint }[];
 };
 
 function serializePipeTask(t: PipeTaskRow): PipeDeskPayload["projects"][number]["tasks"][number] {
@@ -87,7 +91,7 @@ function serializePipeTask(t: PipeTaskRow): PipeDeskPayload["projects"][number][
     assigneeNames: people.map((p) => p.name),
     chapterId: t.pipeChapterId,
     groupId: t.pipeGroupId,
-    files: t.files.map((f) => ({ id: f.id, name: f.originalName })),
+    files: t.files.map((f) => ({ id: f.id, name: f.originalName, mimeType: f.mimeType || "", size: asSize(f.size ?? 0) })),
   };
 }
 
@@ -97,7 +101,7 @@ export async function loadPipeDesk(user: SessionUser, rawDept?: string | null): 
   const raw = rawDept || defaultPipeDept(user);
   const dept: PipeDept = isPipeDept(raw) && allowed.includes(raw) ? raw : allowed[0] || "mult";
   const projects = await prisma.pipeProject.findMany({
-    where: { dept, ...(manager ? {} : { published: true }) },
+    where: { dept, completedAt: null, ...(manager ? {} : { published: true }) },
     orderBy: { createdAt: "asc" },
     include: {
       chapters: { orderBy: { sortOrder: "asc" } },
@@ -120,7 +124,7 @@ export async function loadPipeDesk(user: SessionUser, rawDept?: string | null): 
           crew: {
             include: { user: { select: { id: true, lastName: true, firstName: true, middleName: true } } },
           },
-          files: { orderBy: { createdAt: "desc" }, select: { id: true, originalName: true } },
+          files: { orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], select: { id: true, originalName: true, mimeType: true, size: true } },
         },
       },
     },
@@ -157,6 +161,126 @@ export async function loadPipeDesk(user: SessionUser, rawDept?: string | null): 
       workers: p.workers.map((w) => ({ id: w.user.id, name: fullName(w.user) })),
       tasks: p.tasks.map((t) => serializePipeTask(t)),
     })),
+  };
+}
+
+/** Условия «задача моя» для pipe-задачи (assignee / helper / crew). */
+export function pipeMineWhere(userId: string): Prisma.TaskWhereInput[] {
+  return [{ assigneeId: userId }, { helperId: userId }, { crew: { some: { userId } } }];
+}
+
+/**
+ * Prisma-условие видимости pipe-задач — те же правила, что canAccessPipeTask,
+ * плюс только активные (не завершённые) проекты и не удалённые задачи.
+ * scope "mine" — только свои; "dept" — свои + проекты доступных отделов.
+ */
+export function pipeTaskWhere(user: SessionUser, scope: "mine" | "dept" | "all" = "mine"): Prisma.TaskWhereInput {
+  const manager = isPipeManager(user);
+  const projectBase: Prisma.PipeProjectWhereInput = {
+    completedAt: null,
+    ...(manager ? {} : { published: true }),
+  };
+  const mine = pipeMineWhere(user.id);
+  if (scope === "mine") {
+    return { kind: "pipe", deletedAt: null, pipeProject: { is: projectBase }, OR: mine };
+  }
+  const depts = userPipeDepts(user);
+  return {
+    kind: "pipe",
+    deletedAt: null,
+    OR: [
+      { pipeProject: { is: projectBase }, OR: mine },
+      { pipeProject: { is: { ...projectBase, dept: { in: depts } } } },
+    ],
+  };
+}
+
+/** Единая проверка смены статуса pipe-задачи (Пайплайн и Доска). Возвращает patch или ошибку. */
+export function pipeStatusPatch(
+  manager: boolean,
+  rawStatus: string,
+  task: { startsAt: Date | null },
+  startsAtOverride?: Date | null,
+): { error: string } | { data: { status: string; startsAt?: Date } } {
+  const status = rawStatus === "appoint" ? "todo" : rawStatus;
+  const allowed = manager ? PIPE_MANAGER_STATUSES : PIPE_WORKER_STATUSES;
+  if (!(allowed as readonly string[]).includes(status)) return { error: "Этот статус недоступен" };
+  const data: { status: string; startsAt?: Date } = { status };
+  if (status === "wip") {
+    const now = new Date();
+    const start = startsAtOverride ?? task.startsAt;
+    if (!start || now < start) data.startsAt = now;
+  }
+  return { data };
+}
+
+/** Смена статуса pipe-задачи из Доски / Моих задач — права как в /api/prod/pipeline updateTask. */
+export async function applyPipeStatus(user: SessionUser, taskId: string, rawStatus: string) {
+  const task = await prisma.task.findUnique({ where: { id: taskId }, include: { crew: true } });
+  if (!task || task.kind !== "pipe") throw new Error("Нет задачи");
+  if (task.deletedAt) throw new Error("Задача удалена — сначала восстановите");
+  if (!(await canAccessPipeTask(user, taskId))) throw new Error("Нет права");
+  const manager = isPipeManager(user);
+  const work =
+    task.assigneeId === user.id || task.helperId === user.id || task.crew.some((c) => c.userId === user.id);
+  if (!manager && !work && !userCan(user, "prod.work")) throw new Error("Нет права");
+  const res = pipeStatusPatch(manager, rawStatus, task);
+  if ("error" in res) throw new Error(res.error);
+  await prisma.task.update({ where: { id: taskId }, data: res.data });
+}
+
+export type DoneProject = {
+  id: string;
+  name: string;
+  dept: string;
+  published: boolean;
+  pct: number;
+  taskCount: number;
+  completedAt: string | null;
+  completedBy: string | null;
+  hasReport: boolean;
+  episodeName: string | null;
+};
+
+/** Проекты пайплайна: завершённые (и, для менеджера, активные — чтобы их можно было завершить). */
+export async function loadDoneProjects(user: SessionUser): Promise<{ manager: boolean; done: DoneProject[]; active: DoneProject[] }> {
+  const manager = isPipeManager(user);
+  const depts = userPipeDepts(user);
+  const rows = await prisma.pipeProject.findMany({
+    where: {
+      dept: { in: depts },
+      ...(manager ? {} : { published: true, completedAt: { not: null } }),
+    },
+    orderBy: [{ completedAt: "desc" }, { createdAt: "asc" }],
+    include: {
+      tasks: { where: { deletedAt: null }, select: { status: true, deletedAt: true } },
+      episode: { select: { code: true, name: true } },
+    },
+  });
+  const ids = [...new Set(rows.map((r) => r.completedById).filter(Boolean) as string[])];
+  const users = ids.length
+    ? await prisma.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, lastName: true, firstName: true, middleName: true },
+      })
+    : [];
+  const names = new Map(users.map((u) => [u.id, fullName(u)]));
+  const ser = (p: (typeof rows)[number]): DoneProject => ({
+    id: p.id,
+    name: p.name,
+    dept: p.dept,
+    published: p.published,
+    pct: pipeProgress(p.tasks),
+    taskCount: p.tasks.length,
+    completedAt: p.completedAt ? p.completedAt.toISOString() : null,
+    completedBy: p.completedById ? names.get(p.completedById) || null : null,
+    hasReport: !!p.reportPath,
+    episodeName: p.episode ? `${p.episode.code} · ${p.episode.name}` : null,
+  });
+  return {
+    manager,
+    done: rows.filter((r) => r.completedAt).map(ser),
+    active: manager ? rows.filter((r) => !r.completedAt).map(ser) : [],
   };
 }
 
@@ -200,7 +324,7 @@ export async function loadPipeTaskSheet(user: SessionUser, taskId: string) {
       crew: {
         include: { user: { select: { id: true, lastName: true, firstName: true, middleName: true } } },
       },
-      files: { orderBy: { createdAt: "desc" }, select: { id: true, originalName: true } },
+      files: { orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }], select: { id: true, originalName: true, mimeType: true, size: true } },
     },
   });
   if (!task || task.kind !== "pipe" || !task.pipeProject) return null;

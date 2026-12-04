@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { userCan } from "@/lib/types";
 import { prisma } from "@/lib/prisma";
-import { saveUpload } from "@/lib/files";
+import { crmMaxUploadBytes, formFileEntries, saveFormFile, uploadErrorStatus } from "@/lib/big-upload";
 import { parseFnsQr, receiptFingerprint } from "@/lib/qr";
 import { rubToKopecks } from "@/lib/money";
 import { archiveReceipt } from "@/lib/archive";
@@ -28,28 +28,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
   const form = await req.formData();
-  const uploads = [...form.getAll("file"), ...form.getAll("files")].filter(
-    (f): f is File => f instanceof File && f.size > 0,
-  );
+  const uploads = formFileEntries(form, "file", "files");
   if (uploads.length === 0) {
     return NextResponse.json({ error: "Прикрепите фото или документ расхода" }, { status: 400 });
   }
-  const maxBytes = (settings?.maxUploadMb || 32) * 1024 * 1024;
+  const maxBytes = crmMaxUploadBytes(settings);
   const saved: { id: string }[] = [];
   try {
     for (const file of uploads) {
-      saved.push(
-        await saveUpload({
-          buffer: Buffer.from(await file.arrayBuffer()),
-          originalName: file.name,
-          declaredMime: file.type,
-          userId: session.user.id,
-          maxBytes,
-        }),
-      );
+      saved.push(await saveFormFile(file, { userId: session.user.id, maxBytes }));
     }
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Файл" }, { status: 400 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Файл" }, { status: uploadErrorStatus(e) });
   }
   const cover = saved[0];
 

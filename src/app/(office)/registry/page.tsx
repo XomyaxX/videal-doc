@@ -59,7 +59,7 @@ export default async function RegistryPage({
           name="q"
           defaultValue={query}
           placeholder="Номер, тема, контрагент"
-          className="w-full max-w-md rounded-xl border border-line bg-white px-3 py-2.5"
+          className="w-full max-w-md rounded-xl border border-line bg-card px-3 py-2.5"
         />
       </form>
       {rows.length === 0 ? (

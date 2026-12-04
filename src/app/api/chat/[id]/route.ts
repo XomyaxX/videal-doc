@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole, lastSeenMap, openTitle, requireMember, sealTitle, toPerson } from "@/lib/chat-server";
+import { SAVED_TITLE, isAdminRole, lastSeenMap, openTitle, requireMember, sealTitle, toPerson } from "@/lib/chat-server";
 
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -35,6 +35,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const title =
     chat.kind === "direct"
       ? ""
+      : chat.kind === "saved"
+        ? SAVED_TITLE
       : (await openTitle(chat.titleIv, chat.titleCipher)) || (chat.kind === "studio" ? "Студия" : "Беседа");
   return NextResponse.json({
     id: chat.id,

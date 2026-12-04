@@ -1,5 +1,5 @@
 import { prisma } from "../prisma";
-import { readStoredFile } from "../files";
+import { readStoredFileSmall } from "../big-upload";
 import { fullName, shortName } from "../names";
 import { aoDateFromReceipts, fmtDate, officeDateParts } from "../dates";
 import { orgCodesLine, orgNameFull } from "../org";
@@ -39,7 +39,7 @@ export async function loadAo1Bundle(reportId: string): Promise<Ao1Bundle> {
     let n = 0;
     for (const fid of [...new Set(ids)]) {
       n += 1;
-      const file = await readStoredFile(fid).catch(() => null);
+      const file = await readStoredFileSmall(fid).catch(() => null); // > 256 МБ — в PDF только подпись, без картинки
       const base = `${rec.merchant || rec.note || "Документ"}${ids.length > 1 ? ` · ${n}` : ""} · ${fmtDate(rec.occurredAt)}`;
       if (!file) {
         images.push({ title: base });

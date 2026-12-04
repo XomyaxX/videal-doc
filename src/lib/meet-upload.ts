@@ -1,7 +1,10 @@
 import { newUploadId } from "./upload-id";
 
-const CHUNK = 4 * 1024 * 1024;
-const LIMIT = 512 * 1024 * 1024;
+import { CRM_UPLOAD_CHUNK_BYTES, CRM_UPLOAD_CLIENT_MAX_BYTES, tooBigText } from "./upload-limits";
+
+// Чаты и файлы встреч: куски по 16 МБ, до 5 ГБ (решение владельца 12.11; сервер — big-upload.receiveChunk, поток на /srv).
+const CHUNK = CRM_UPLOAD_CHUNK_BYTES;
+const LIMIT = CRM_UPLOAD_CLIENT_MAX_BYTES;
 
 export type UploadProgress = { pct: number; phase: "upload" | "convert"; name: string };
 
@@ -11,7 +14,7 @@ export async function uploadChunkedFile(
   onProgress?: (info: UploadProgress) => void,
 ) {
   if (file.size > LIMIT) {
-    throw new Error(`«${file.name}» слишком большой (${(file.size / 1024 / 1024).toFixed(1)} МБ, лимит 512 МБ)`);
+    throw new Error(`«${file.name}»: ${tooBigText(LIMIT)}`);
   }
   const total = Math.max(1, Math.ceil(file.size / CHUNK));
   const uploadId = newUploadId();
@@ -27,6 +30,8 @@ export async function uploadChunkedFile(
     fd.set("uploadId", uploadId);
     fd.set("chunkIndex", String(i));
     fd.set("chunkTotal", String(total));
+    fd.set("size", String(file.size));
+    fd.set("mime", file.type || "");
     const up = await fetch(url, { method: "POST", body: fd });
     const d = await up.json().catch(() => ({}));
     if (!up.ok) {

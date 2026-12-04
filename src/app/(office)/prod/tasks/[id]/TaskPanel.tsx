@@ -63,12 +63,10 @@ export function TaskPanel({
   async function upload(file: File) {
     setBusy(true);
     setError("");
-    const fd = new FormData();
-    fd.set("file", file);
-    const res = await fetch(`/api/prod/tasks/${id}/files`, { method: "POST", body: fd });
-    const data = await res.json();
+    const { uploadProdTaskFile } = await import("@/lib/prod-upload");
+    const r = await uploadProdTaskFile(id, file, "playblast");
     setBusy(false);
-    if (!res.ok) setError(data.error || "Ошибка загрузки");
+    if (!r.ok) setError(r.error);
     else window.location.reload();
   }
 

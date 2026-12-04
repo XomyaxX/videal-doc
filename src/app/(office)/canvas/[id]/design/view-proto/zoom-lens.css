@@ -1,0 +1,4 @@
+/* Волна 5, п.45: слой лупы Z поверх сцены (виден только пока зажата Z). */
+.cv-zoomlens { position: absolute; inset: 0; z-index: 30; pointer-events: auto; touch-action: none; }
+.cv-zoomlens-rect { position: absolute; border: 1px solid var(--cv-accent, #0d99ff); background: rgb(13 153 255 / 0.12); pointer-events: none; }
+.cv-zoom-hint { padding: 6px 12px 8px 36px; font-size: var(--cv-fs-11, 11px); line-height: 1.35; color: var(--cv-text-muted, #868e96); }

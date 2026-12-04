@@ -528,3 +528,141 @@ export async function serveDataFile(rel: string, req: NextRequest, opts: { inlin
   return new NextResponse(Readable.toWeb(node) as unknown as ReadableStream, { status, headers: common });
 }
 
+
+const TAG_RE = /#([\p{L}\p{N}_\-]+)/gu;
+
+export function parseDataQuery(q: string) {
+  const raw = String(q || "").slice(0, 300);
+  const tags: string[] = [];
+  for (const m of raw.matchAll(TAG_RE)) tags.push(`#${m[1].toLowerCase()}`);
+  const text = raw.replace(TAG_RE, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  return { tags: [...new Set(tags)], text };
+}
+
+export async function searchData(rel: string, q: string, max = 400) {
+  const { tags, text } = parseDataQuery(q);
+  const { abs, rel: clean } = await resolveData(rel, { exist: true });
+  const st = await stat(/* turbopackIgnore: true */ abs);
+  if (!st.isDirectory()) throw new Error("Это не папка");
+  const entries: DataEntry[] = [];
+  if (!tags.length && !text) return { rel: clean, entries, truncated: false };
+  let truncated = false;
+  let visited = 0;
+  const matches = (name: string) => {
+    const n = name.toLowerCase();
+    if (text && !n.includes(text)) return false;
+    for (const t of tags) {
+      const i = n.indexOf(t);
+      if (i < 0) return false;
+    }
+    return true;
+  };
+  const queue: { abs: string; rel: string }[] = [{ abs, rel: clean }];
+  while (queue.length && !truncated) {
+    const cur = queue.shift()!;
+    if (++visited > 20000) {
+      truncated = true;
+      break;
+    }
+    let rows;
+    try {
+      rows = await readdir(/* turbopackIgnore: true */ cur.abs, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const row of rows) {
+      if (row.name.startsWith(".")) continue;
+      const childAbs = path.join(/* turbopackIgnore: true */ cur.abs, row.name);
+      const childRel = cur.rel ? `${cur.rel}/${row.name}` : row.name;
+      let isDir = row.isDirectory();
+      if (row.isSymbolicLink()) {
+        try {
+          isDir = (await stat(/* turbopackIgnore: true */ childAbs)).isDirectory();
+        } catch {
+          continue;
+        }
+      }
+      if (isDir && !row.isSymbolicLink()) queue.push({ abs: childAbs, rel: childRel });
+      if (!matches(row.name)) continue;
+      let size = 0;
+      if (!isDir) {
+        try {
+          size = (await stat(/* turbopackIgnore: true */ childAbs)).size;
+        } catch {
+          continue;
+        }
+      }
+      const mime = isDir ? "" : mimeOf(row.name);
+      entries.push({
+        name: row.name,
+        rel: childRel,
+        isDir,
+        size,
+        mime,
+        preview: isDir ? "none" : previewMode({ mimeType: mime, originalName: row.name }),
+      });
+      if (entries.length >= max) {
+        truncated = true;
+        break;
+      }
+    }
+  }
+  entries.sort((a, b) => {
+    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+    return a.name.localeCompare(b.name, "ru", { sensitivity: "base" }) || a.rel.localeCompare(b.rel, "ru");
+  });
+  return { rel: clean, entries, truncated };
+}
+
+export function extractTagsFromName(name: string) {
+  return [...String(name || "").matchAll(TAG_RE)].map((m) => `#${m[1]}`);
+}
+
+export async function suggestData(rel: string, q: string, max = 6) {
+  const raw = String(q || "").slice(0, 300);
+  const lastTok = raw.endsWith(" ") ? "" : raw.split(/\s+/).pop() || "";
+  const tagMode = /^#[\p{L}\p{N}_\-]+$/u.test(lastTok);
+  const prefix = tagMode ? lastTok.toLowerCase() : "";
+  const { tags: allTags, text } = parseDataQuery(tagMode ? raw.slice(0, raw.length - lastTok.length) : raw);
+  const fullTags = allTags;
+  const nameMode = !tagMode && text.length >= 2;
+  const out = { tags: [] as string[], names: [] as { name: string; rel: string; isDir: boolean }[] };
+  if (!tagMode && !nameMode) return out;
+  const { abs, rel: clean } = await resolveData(rel, { exist: true });
+  const seen = new Set<string>();
+  const tagHit = new Map<string, string>();
+  const queue: { abs: string; rel: string }[] = [{ abs, rel: clean }];
+  let visited = 0;
+  while (queue.length) {
+    if (++visited > 20000) break;
+    const cur = queue.shift()!;
+    let rows;
+    try {
+      rows = await readdir(/* turbopackIgnore: true */ cur.abs, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const row of rows) {
+      if (row.name.startsWith(".")) continue;
+      const childRel = cur.rel ? `${cur.rel}/${row.name}` : row.name;
+      const isDir = row.isDirectory();
+      if (isDir) queue.push({ abs: path.join(/* turbopackIgnore: true */ cur.abs, row.name), rel: childRel });
+      const n = row.name.toLowerCase();
+      if (tagMode) {
+        for (const t of extractTagsFromName(row.name)) {
+          const low = t.toLowerCase();
+          if (low.startsWith(prefix) && !fullTags.includes(low) && !tagHit.has(low)) tagHit.set(low, t);
+        }
+      } else if (out.names.length < max && n.includes(text) && fullTags.every((t) => n.includes(t)) && !seen.has(n)) {
+        seen.add(n);
+        out.names.push({ name: row.name, rel: childRel, isDir });
+      }
+    }
+    if (nameMode && out.names.length >= max) break;
+    if (tagMode && tagHit.size >= 200) break;
+  }
+  out.tags = [...tagHit.values()]
+    .sort((a, b) => a.length - b.length || a.localeCompare(b, "ru", { sensitivity: "base" }))
+    .slice(0, max);
+  return out;
+}

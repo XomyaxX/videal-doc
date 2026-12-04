@@ -31,7 +31,7 @@ export function DateEditor({
   }
 
   return (
-    <div className="mt-4 space-y-3 rounded-xl border border-line bg-white p-3">
+    <div className="mt-4 space-y-3 rounded-xl border border-line bg-card p-3">
       <p className="text-sm font-semibold text-navy">Дедлайн</p>
       {startedLabel ? <p className="text-xs text-muted">{startedLabel}</p> : (
         <p className="text-xs text-muted">Начало проставится само, когда исполнитель нажмёт «В работу».</p>

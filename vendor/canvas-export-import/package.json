@@ -1,0 +1,65 @@
+{
+  "name": "@videal-doc/canvas-export-import",
+  "version": "0.1.4",
+  "private": true,
+  "description": "Экспорт (SVG/PNG/PDF), импорт (SVG/PDF) и Inspect CSS для раздела «Холст» CRM Видеал.Док",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "INTEGRATION.md",
+    "LICENSES.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "node": "./dist/node/index.js",
+      "default": "./dist/node/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "default": "./dist/browser/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "fixtures:ref": "UPDATE_REF=1 vitest run test/png-reference.test.ts",
+    "smoke": "node scripts/smoke.mjs && node scripts/tla-check.mjs",
+    "check": "npm run typecheck && npm run build && npm test && npm run smoke"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.65 || ^1.0.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "fractional-indexing": "^4.0.0",
+    "jsdom": "^31.0.0",
+    "jspdf": "^4.2.1",
+    "pdfjs-dist": ">=4.10.38 <7",
+    "svg2pdf.js": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.19.2",
+    "@types/pngjs": "^6.0.5",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0",
+    "yjs": "^13.6.33"
+  }
+}

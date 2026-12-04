@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { saveUpload } from "@/lib/files";
+import { crmMaxUploadBytes, formFileEntry, saveFormFile, uploadErrorStatus } from "@/lib/big-upload";
 import { audit } from "@/lib/audit";
 import { archiveSigned } from "@/lib/archive";
 
@@ -17,20 +17,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
   const form = await req.formData();
-  const file = form.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "Загрузите подписанный скан" }, { status: 400 });
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const file = formFileEntry(form, "file");
+  if (!file) return NextResponse.json({ error: "Загрузите подписанный скан" }, { status: 400 });
   let saved;
   try {
-    saved = await saveUpload({
-      buffer,
-      originalName: file.name,
-      declaredMime: file.type,
-      userId: session.user.id,
-      maxBytes: (settings?.maxUploadMb || 32) * 1024 * 1024,
-    });
+    saved = await saveFormFile(file, { userId: session.user.id, maxBytes: crmMaxUploadBytes(settings) });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Файл" }, { status: 400 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Файл" }, { status: uploadErrorStatus(e) });
   }
   const signedAt = new Date();
   await prisma.documentRecipient.update({

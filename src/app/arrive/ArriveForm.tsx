@@ -16,7 +16,9 @@ export function ArriveForm({
   outAt,
   forgot,
   closed,
+  dutyToday = null,
 }: {
+  dutyToday?: { trash: boolean; clean: boolean; label: string } | null;
   token: string;
   valid: boolean;
   name: string;
@@ -32,8 +34,14 @@ export function ArriveForm({
   const [leftForgot, setLeftForgot] = useState(forgot);
   const [note, setNote] = useState("");
   const [joke, setJoke] = useState(false);
+  const [dutyOk, setDutyOk] = useState(false);
 
   async function act(kind: "in" | "out") {
+    if (kind === "out" && dutyToday && !dutyOk) {
+      const ok = window.confirm(`Сегодня ваше дежурство: ${dutyToday.label}. Вы уже сделали? Отметить уход?`);
+      if (!ok) return;
+      setDutyOk(true);
+    }
     setBusy(kind);
     setError("");
     setNote("");
@@ -78,6 +86,12 @@ export function ArriveForm({
               {came ? `Приход ${clock(came)}` : "Приход ещё не отмечен"}
               {left ? `. Уход ${clock(left)}${leftForgot ? ", забыл отметиться" : ""}` : ""}
             </p>
+            {dutyToday ? (
+              <div className="mt-4 rounded-xl border-4 border-amber-500 bg-amber-100 p-4 text-amber-950 dark:bg-amber-900/40 dark:text-amber-100">
+                <p className="text-lg font-bold">Сегодня ваше дежурство: {dutyToday.label}.</p>
+                <p className="mt-1 text-base font-semibold">Не уходите, пока не сделали.</p>
+              </div>
+            ) : null}
             <div className="mt-5 grid gap-3">
               <Button type="button" disabled={Boolean(busy)} onClick={() => void act("in")}>
                 {busy === "in" ? "Отмечаем…" : "Отметить приход"}
@@ -91,6 +105,9 @@ export function ArriveForm({
           <p className="mt-4 text-[15px]">Код на телевизоре уже сменился. Отсканируйте QR ещё раз.</p>
         )}
         {note ? <p className="mt-4 text-sm text-muted">{note}</p> : null}
+        {note && left && dutyToday ? (
+          <p className="mt-2 text-sm font-semibold text-amber-700">Не забудьте: {dutyToday.label}.</p>
+        ) : null}
         {error ? <p className="mt-4 text-sm text-bad">{error}</p> : null}
         {error.includes("Нужно войти") ? (
           <a href="/login/2fa" className="mt-4 block text-sm font-semibold text-navy underline">

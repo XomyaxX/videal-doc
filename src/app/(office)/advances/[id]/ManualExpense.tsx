@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, ErrorText, Field, Input } from "@/components/ui";
 import { CameraAttach } from "@/components/CameraAttach";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 export function ManualExpense({ reportId }: { reportId: string }) {
   const router = useRouter();
@@ -25,7 +26,7 @@ export function ManualExpense({ reportId }: { reportId: string }) {
     fd.delete("file");
     fd.delete("files");
     for (const file of files) fd.append("file", file);
-    const res = await fetch(`/api/advances/${reportId}/receipts`, { method: "POST", body: fd });
+    const res = await postFormWithBigFiles(`/api/advances/${reportId}/receipts`, fd);
     const data = await res.json();
     setBusy(false);
     if (!res.ok) {
@@ -59,7 +60,7 @@ export function ManualExpense({ reportId }: { reportId: string }) {
           <Input name="fd" placeholder="необязательно" />
         </Field>
         <div className="sm:col-span-2 space-y-2">
-          <Field label="Документы" hint="Фото, PDF, Word с диска — или сразу снимок с камеры.">
+          <Field label="Документы" hint="Фото, PDF, Word с диска (до 5 ГБ) — или сразу снимок с камеры.">
             <Input
               type="file"
               multiple

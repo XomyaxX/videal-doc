@@ -43,7 +43,7 @@ export function BackupPanel() {
       <Button type="button" disabled={busy} onClick={make}>
         {busy ? "Снимаем…" : "Снять копию базы сейчас"}
       </Button>
-      <p className="text-sm text-muted">Копия базы и папки чатов: data/backups/дата_время/ на сервере.</p>
+      <p className="text-sm text-muted">Копия базы и папки чатов: data/backups/дата_время/ на сервере (ночью уходит на NAS вместе с videal-edo).</p>
       {rows.length === 0 ? (
         <p className="text-sm text-muted">Пока нет копий.</p>
       ) : (

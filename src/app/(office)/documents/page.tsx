@@ -64,7 +64,7 @@ export default async function DocumentsPage({
           name="q"
           defaultValue={q}
           placeholder="Поиск по названию или номеру"
-          className="w-full max-w-md rounded-xl border border-line bg-white px-3 py-2.5"
+          className="w-full max-w-md rounded-xl border border-line bg-card px-3 py-2.5"
         />
       </form>
       {filtered.length === 0 ? (

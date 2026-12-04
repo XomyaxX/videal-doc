@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { saveUpload } from "@/lib/files";
+import { crmMaxUploadBytes, formFileEntry, saveFormFile, storedFileRealSize, uploadErrorStatus } from "@/lib/big-upload";
 import { prisma } from "@/lib/prisma";
 import { userCan } from "@/lib/types";
 
@@ -17,21 +17,14 @@ export async function POST(req: NextRequest) {
     userCan(session.user, "requests.aho");
   if (!allowed) return NextResponse.json({ error: "Нет права загружать" }, { status: 403 });
   const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
-  const maxBytes = (settings?.maxUploadMb || 32) * 1024 * 1024;
+  const maxBytes = crmMaxUploadBytes(settings);
   const form = await req.formData();
-  const file = form.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "Нет файла" }, { status: 400 });
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const file = formFileEntry(form, "file");
+  if (!file) return NextResponse.json({ error: "Нет файла" }, { status: 400 });
   try {
-    const saved = await saveUpload({
-      buffer,
-      originalName: file.name,
-      declaredMime: file.type,
-      userId: session.user.id,
-      maxBytes,
-    });
-    return NextResponse.json({ id: saved.id, name: saved.originalName, mime: saved.mimeType, size: saved.size });
+    const saved = await saveFormFile(file, { userId: session.user.id, maxBytes });
+    return NextResponse.json({ id: saved.id, name: saved.originalName, mime: saved.mimeType, size: await storedFileRealSize(saved) });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Ошибка загрузки" }, { status: 400 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Ошибка загрузки" }, { status: uploadErrorStatus(e) });
   }
 }

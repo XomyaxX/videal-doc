@@ -8,6 +8,7 @@ import { guessLibraryKind, LIBRARY_KIND_LABEL, previewMode } from "@/lib/library
 import { canWorkData, mimeOf, normalizeRel, parentRel, resolveData } from "@/lib/share-data";
 import { dataFileUrl, dataPageHref } from "@/lib/share-data-href";
 import { BlendLinksPanel } from "../BlendLinksPanel";
+import { restoreAccess } from "@/lib/data-related-restore";
 import { ReplaceDataFile } from "../ReplaceDataFile";
 import { TrashDataFile } from "../TrashDataFile";
 
@@ -91,7 +92,16 @@ export default async function DataViewPage({
       <Card className="min-w-0 overflow-hidden">
         <LibraryViewer item={item} />
       </Card>
-      <BlendLinksPanel rel={rel} isBlend={blend} initial={initial} canWork={canWorkData(user)} />
+      <BlendLinksPanel
+        rel={rel}
+        isBlend={blend}
+        initial={initial}
+        canWork={canWorkData(user)}
+        {...(() => {
+          const acc = restoreAccess(user);
+          return { restoreEnabled: acc.view, restoreCanApply: acc.apply, restoreReason: acc.reason };
+        })()}
+      />
     </div>
   );
 }

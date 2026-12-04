@@ -1,0 +1,41 @@
+{
+  "dept": "maksarg",
+  "bootstrap": {
+    "effectiveFrom": "2026-12-01",
+    "promptMinutesPerMonth": 20,
+    "conceptPerWorkday": 17,
+    "people": [
+      {
+        "role": "director",
+        "userId": "cmuaqrkcs000112xdq974mdpx",
+        "startsOn": "2026-12-01",
+        "expectFullName": "Матвеева Марина Владимировна",
+        "expectActive": true
+      },
+      {
+        "role": "director",
+        "userId": "cmtcq53dd000j12e0oxxnxpha",
+        "startsOn": "2026-12-01",
+        "expectFullName": "Зимарёва Арина Григорьевна",
+        "expectActive": true
+      },
+      {
+        "role": "concept_artist",
+        "userId": "cmu17hk1x000112n0yhk0wzj4",
+        "startsOn": "2026-12-01",
+        "expectFullName": "Урокпаев Арыстан Сабыржанович",
+        "expectActive": true
+      }
+    ],
+    "stubs": []
+  },
+  "_comment": "Денис — слот «Денис (ожидается)» (создаётся bootstrap-ом пустым): закрепляется через owner-answers.json, когда человек появится в CRM; до того в пул не входит. expectFullName/expectActive и expectPlanners — сверка id с прод-БД в go.sh (dry-run и apply): ФИО и active=true, иначе отказ. Максарг — отдел пайплайна (dept=maksarg), не HR-отдел; лид — планировщик PipeDayPlanner.",
+  "expectPlanners": [
+    {
+      "dept": "maksarg",
+      "userId": "cmtcvx67o000212mfy0mscbpc",
+      "expectFullName": "Залуцкая Людмила Игоревна",
+      "expectActive": true
+    }
+  ]
+}

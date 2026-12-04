@@ -14,6 +14,7 @@ import {
   type PipeDept,
 } from "@/lib/pipe-board";
 import { PipeTaskPopup, type Person, type PipeTask, type Project } from "./PipeTaskPopup";
+import { TaskCardMedia } from "./TaskCardMedia";
 import "./pipeline-desk.css";
 
 function taskPeople(t: PipeTask) {
@@ -27,10 +28,18 @@ function taskRange(t: PipeTask) {
   return `${a || "…"} — ${b || "…"}`;
 }
 
-function TaskCard({ task, onOpen }: { task: PipeTask; onOpen: (id: string) => void }) {
+function TaskCard({ task, onOpen, chapterName }: { task: PipeTask; onOpen: (id: string) => void; chapterName?: string }) {
   const st = pipeLiveStatus(task.status);
+  const [hover, setHover] = useState(false);
   return (
-    <button type="button" className={`pipe-taskcard ${st}`} onClick={() => onOpen(task.id)}>
+    <button
+      type="button"
+      className={`pipe-taskcard ${st}`}
+      onClick={() => onOpen(task.id)}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      <TaskCardMedia files={task.files} chapterName={chapterName} hover={hover} />
       <div className="pipe-taskcard-top">
         <strong>{task.title || "Задача"}</strong>
         <span className={`pipe-status ${st}`}>{PIPE_STATUS_LABEL[st] || st}</span>
@@ -61,7 +70,30 @@ export function PipelineDesk({
   const [dept, setDept] = useState<PipeDept>(initialDept);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [chOpen, setChOpen] = useState<Record<string, boolean>>({});
+  const [grOpen, setGrOpen] = useState<Record<string, boolean>>({});
+  const toggleGr = (k: string) => setGrOpen((s) => ({ ...s, [k]: s[k] === false }));
   const [edit, setEdit] = useState<Record<string, boolean>>({});
+  const [grOrder, setGrOrder] = useState<Record<string, string[]>>({});
+  const [dragGr, setDragGr] = useState<{ ch: string; id: string } | null>(null);
+  const orderGroups = <G extends { id: string }>(chId: string, list: G[]): G[] => {
+    const o = grOrder[chId];
+    if (!o) return list;
+    const idx = (id: string) => {
+      const i = o.indexOf(id);
+      return i < 0 ? 1e9 : i;
+    };
+    return list.map((g, i) => ({ g, i })).sort((x, y) => idx(x.g.id) - idx(y.g.id) || x.i - y.i).map((x) => x.g);
+  };
+  async function moveGroup(chId: string, ids: string[], from: string, to: number) {
+    const cur = ids.filter((x) => x !== from);
+    const pos = Math.max(0, Math.min(cur.length, to));
+    cur.splice(pos, 0, from);
+    if (cur.join() === ids.join()) return;
+    const prev = grOrder[chId];
+    setGrOrder((s) => ({ ...s, [chId]: cur }));
+    const data = await act({ action: "reorderGroups", chapterId: chId, orderedIds: cur });
+    if (!data) setGrOrder((s) => { const n = { ...s }; if (prev) n[chId] = prev; else delete n[chId]; return n; });
+  }
   const [taskId, setTaskId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -126,7 +158,7 @@ export function PipelineDesk({
               >
                 {editing ? (
                   <input
-                    className="rounded-xl border border-line bg-white px-3 py-1.5 font-serif text-xl text-navy"
+                    className="rounded-xl border border-line bg-card px-3 py-1.5 font-serif text-xl text-navy"
                     defaultValue={project.name}
                     disabled={busy}
                     onClick={(e) => e.stopPropagation()}
@@ -184,7 +216,7 @@ export function PipelineDesk({
               <>
                 <div className="pipe-chapter-stack">
                     {project.chapters.map((ch) => {
-                      const groups = project.groups.filter((g) => g.chapterId === ch.id);
+                      const groups = orderGroups(ch.id, project.groups.filter((g) => g.chapterId === ch.id));
                       const loose = sortPipeTasks(
                         project.tasks.filter((t) => t.chapterId === ch.id && !t.groupId),
                         manager,
@@ -198,7 +230,7 @@ export function PipelineDesk({
                           <div className="pipe-header" onClick={() => setChOpen((s) => ({ ...s, [ch.id]: s[ch.id] === false }))}>
                             {editing ? (
                               <input
-                                className="rounded-lg border border-line bg-white px-2 py-1 font-semibold"
+                                className="rounded-lg border border-line bg-card px-2 py-1 font-semibold"
                                 defaultValue={ch.name}
                                 onClick={(e) => e.stopPropagation()}
                                 onBlur={(e) => {
@@ -226,18 +258,44 @@ export function PipelineDesk({
                           </div>
                           {active ? (
                             <div className="mt-2 space-y-4">
-                              {groups.map((g) => {
+                              {groups.map((g, gi) => {
+                                const gIds = groups.map((x) => x.id);
                                 const tasks = sortPipeTasks(
                                   project.tasks.filter((t) => t.groupId === g.id),
                                   manager,
                                 );
+                                const gOpen = grOpen[g.id] !== false;
                                 return (
-                                  <div key={g.id} className="pipe-task-group">
-                                    <div className="mb-1 flex items-center gap-2">
+                                  <div
+                                    key={g.id}
+                                    className={`pipe-task-group${gOpen ? " is-active" : " is-inactive"}${dragGr?.id === g.id ? " is-dragging" : ""}`}
+                                    onDragOver={editing && dragGr && dragGr.ch === ch.id ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } : undefined}
+                                    onDrop={editing && dragGr && dragGr.ch === ch.id ? (e) => {
+                                      e.preventDefault();
+                                      const from = dragGr.id;
+                                      setDragGr(null);
+                                      if (from !== g.id) void moveGroup(ch.id, gIds, from, gi);
+                                    } : undefined}
+                                  >
+                                    <div className="pipe-task-group-head mb-1 flex items-center gap-2" onClick={() => toggleGr(g.id)}>
+                                      {editing ? (
+                                        <span className="pipe-group-reorder" onClick={(e) => e.stopPropagation()}>
+                                          <span
+                                            className="pipe-group-handle"
+                                            draggable={!busy}
+                                            title="Перетащить группу"
+                                            onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", g.id); setDragGr({ ch: ch.id, id: g.id }); }}
+                                            onDragEnd={() => setDragGr(null)}
+                                          >⋮⋮</span>
+                                          <button type="button" className="pipe-group-move" disabled={busy || gi === 0} title="Выше" onClick={() => void moveGroup(ch.id, gIds, g.id, gi - 1)}>↑</button>
+                                          <button type="button" className="pipe-group-move" disabled={busy || gi === groups.length - 1} title="Ниже" onClick={() => void moveGroup(ch.id, gIds, g.id, gi + 1)}>↓</button>
+                                        </span>
+                                      ) : null}
                                       {editing ? (
                                         <input
-                                          className="rounded-md border border-line bg-white px-2 py-0.5 text-sm font-semibold"
+                                          className="rounded-md border border-line bg-card px-2 py-0.5 text-sm font-semibold"
                                           defaultValue={g.name}
+                                          onClick={(e) => e.stopPropagation()}
                                           onBlur={(e) => {
                                             const name = e.target.value.trim();
                                             if (name && name !== g.name) void act({ action: "renameGroup", groupId: g.id, name });
@@ -246,19 +304,24 @@ export function PipelineDesk({
                                       ) : (
                                         <span className="text-sm font-semibold text-navy">{g.name}</span>
                                       )}
+                                      <span className="text-xs text-muted">{gOpen ? "⌃" : "⌄"}</span>
                                       {editing ? (
                                         <button
                                           type="button"
                                           className="text-xs text-bad"
-                                          onClick={() => void act({ action: "deleteGroup", groupId: g.id })}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            void act({ action: "deleteGroup", groupId: g.id });
+                                          }}
                                         >
                                           Удалить
                                         </button>
                                       ) : null}
                                     </div>
+                                    {gOpen ? (
                                     <div className="pipe-task-grid">
                                       {tasks.map((t) => (
-                                        <TaskCard key={t.id} task={t} onOpen={setTaskId} />
+                                        <TaskCard key={t.id} task={t} onOpen={setTaskId} chapterName={ch.name} />
                                       ))}
                                       {editing ? (
                                         <button
@@ -279,17 +342,23 @@ export function PipelineDesk({
                                         </button>
                                       ) : null}
                                     </div>
+                                    ) : null}
                                   </div>
                                 );
                               })}
                               {loose.length ? (
-                                <div className="pipe-task-group">
-                                  <span className="mb-1 block text-xs text-muted">Без группы</span>
+                                <div className={`pipe-task-group${grOpen[`loose:${ch.id}`] !== false ? " is-active" : " is-inactive"}`}>
+                                  <div className="pipe-task-group-head mb-1 flex items-center gap-2" onClick={() => toggleGr(`loose:${ch.id}`)}>
+                                    <span className="text-xs text-muted">Без группы</span>
+                                    <span className="text-xs text-muted">{grOpen[`loose:${ch.id}`] !== false ? "⌃" : "⌄"}</span>
+                                  </div>
+                                  {grOpen[`loose:${ch.id}`] !== false ? (
                                   <div className="pipe-task-grid">
                                     {loose.map((t) => (
-                                      <TaskCard key={t.id} task={t} onOpen={setTaskId} />
+                                      <TaskCard key={t.id} task={t} onOpen={setTaskId} chapterName={ch.name} />
                                     ))}
                                   </div>
+                                  ) : null}
                                 </div>
                               ) : null}
                               {editing ? (

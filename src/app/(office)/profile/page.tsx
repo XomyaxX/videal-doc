@@ -8,6 +8,7 @@ import { TrustedCard } from "./TrustedCard";
 import { InstallApp } from "./InstallApp";
 import { PhotoCard } from "./PhotoCard";
 import { SoundAlerts } from "./SoundAlerts";
+import { InterfaceSettings } from "./InterfaceSettings";
 
 export default async function ProfilePage() {
   const user = await requireUser();
@@ -19,6 +20,7 @@ export default async function ProfilePage() {
     <div className="space-y-4">
       <PageHeader title="Профиль" subtitle="Фото, почта, устройства и выход. Это видят коллеги в чате и в справочнике." />
       <PhotoCard photoFileId={row?.photoFileId || user.photoFileId} lastName={user.lastName} firstName={user.firstName} />
+      <InterfaceSettings />
       <InstallApp />
       <SoundAlerts enabled={row?.soundAlerts !== false} />
       <MailboxForm email={row?.email || ""} hasPassword={Boolean(row?.smtpPassword)} />

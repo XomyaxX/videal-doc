@@ -88,6 +88,27 @@ export function userPipeDepts(user: SessionUser): PipeDept[] {
   return out.length ? out : [...PIPE_DEPTS];
 }
 
+/**
+ * Отделы, к плану по ролям которых есть «ролевой» доступ без запроса в БД: руководство пайплайна / studio — все;
+ * планировщик (PipeDayPlanner.dept, как лид Максарга) — свои отделы; плюс совпадение названия HR-отдела с алиасом пайплайна, если оно есть.
+ * Это не членство в команде: сотрудник Максарга в HR «Программирование» сюда не попадёт — его пускает canAccessRolePlan
+ * (PipeDayMember / PipeRoleAssign). Без запасного «все отделы». userPipeDepts (доска/план дня) не меняется.
+ */
+export function rolePlanDepts(user: SessionUser, plannerDepts: string[] = []): PipeDept[] {
+  const only = (user as { dayplanOnly?: string | null }).dayplanOnly || null;
+  let out: PipeDept[];
+  if (isPipeManager(user) || user.prodScope === "studio") out = [...PIPE_DEPTS];
+  else {
+    out = [];
+    for (const name of userDeptNames(user)) {
+      const d = deptFromName(name);
+      if (d && !out.includes(d)) out.push(d);
+    }
+    for (const d of plannerDepts) if (isPipeDept(d) && !out.includes(d)) out.push(d);
+  }
+  return only ? out.filter((d) => d === only) : out;
+}
+
 export function defaultPipeDept(user: SessionUser): PipeDept {
   const allowed = userPipeDepts(user);
   const own = deptFromName(user.departmentName);

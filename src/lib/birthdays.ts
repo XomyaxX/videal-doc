@@ -1,56 +1,9 @@
-import { prisma } from "./prisma";
-import { notify, notifyMany } from "./notify";
-import { ageYears, officeYmd, utcMonthDay } from "./dates";
-import { fullName } from "./names";
+import { ageYears, officeYmd } from "./dates";
 
+/** Birthday greetings live in greetings.ts (09:00 Omsk window, email + notify, suspension filter). */
 export async function tickBirthdays() {
-  const today = officeYmd();
-  const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
-  if (settings?.lastBirthdayYmd === today) return;
-
-  const people = await prisma.user.findMany({
-    where: { deletedAt: null, status: "active", birthDate: { not: null } },
-    include: { department: true },
-  });
-  const todayMd = today.slice(5);
-  const honorees = people.filter((p) => p.birthDate && utcMonthDay(p.birthDate) === todayMd);
-
-  for (const person of honorees) {
-    const age = ageYears(person.birthDate!, today);
-    const who = fullName(person);
-    await notify({
-      userId: person.id,
-      title: "С днём рождения!",
-      body: `Видеал.Док и коллеги поздравляют вас, ${person.firstName}! Сегодня вам ${age}. Хорошего дня.`,
-      link: "/profile",
-      urgency: "info",
-    });
-
-    const colleagues = await prisma.user.findMany({
-      where: {
-        deletedAt: null,
-        status: "active",
-        id: { not: person.id },
-        ...(person.departmentId ? { departmentId: person.departmentId } : {}),
-      },
-      select: { id: true },
-    });
-    const dept = person.department?.name ? ` (${person.department.name})` : "";
-    await notifyMany(
-      colleagues.map((c) => c.id),
-      {
-        title: "Сегодня день рождения",
-        body: `${who}${dept} — поздравьте коллегу, сегодня ${age}.`,
-        link: `/employees/${person.id}`,
-        urgency: "info",
-      },
-    );
-  }
-
-  await prisma.appSettings.update({
-    where: { id: "default" },
-    data: { lastBirthdayYmd: today },
-  });
+  const { tickBirthdayGreetings } = await import("./greetings");
+  await tickBirthdayGreetings();
 }
 
 export function upcomingBirthdays<

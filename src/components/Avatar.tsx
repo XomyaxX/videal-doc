@@ -25,7 +25,8 @@ export function Avatar({
     <span
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold",
-        gold ? "bg-gold text-white" : "bg-navy text-white",
+        // QA BUG-21-07: белые инициалы на --gold (#a57c3b) — 3,79:1; заливка на 15% темнее — 5,0:1 (фото поверх не меняется)
+        gold ? "bg-[color-mix(in_srgb,var(--gold)_85%,#000)] text-white" : "bg-navy text-white",
         className,
       )}
       style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.36)) }}

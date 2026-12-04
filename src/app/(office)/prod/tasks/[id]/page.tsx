@@ -164,7 +164,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         />
       ) : null}
       {task.deletedAt ? (
-        <div className="mb-5 rounded-2xl border border-line bg-[#fff8ec] px-4 py-3">
+        <div className="mb-5 rounded-2xl border border-line bg-[var(--gold-bg)] px-4 py-3">
           <p className="font-semibold text-navy">Задача удалена</p>
           <p className="text-sm text-muted">Её нет в пайплайне и в списках. Файлы на диске остались — можно восстановить.</p>
         </div>

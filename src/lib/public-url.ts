@@ -5,7 +5,7 @@ function candidates(): string[] {
   const env = process.env.PUBLIC_URL_FILE?.trim();
   const list = [
     env || "/var/lib/videal-edo/public-url.txt",
-    path.join(process.cwd(), "data", "public-url.txt"),
+    path.join(/* turbopackIgnore: true */ process.cwd(), "data", "public-url.txt"),
   ];
   return [...new Set(list)];
 }

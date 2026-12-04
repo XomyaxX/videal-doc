@@ -65,7 +65,7 @@ export function ReportFundsPicker({ funds }: { funds: ReportFund[] }) {
                   {allOn ? "снять все" : `выбрать все · ${rows.length}`}
                 </span>
               </button>
-              <ul className="divide-y divide-line rounded-xl border border-line bg-white">
+              <ul className="divide-y divide-line rounded-xl border border-line bg-card">
                 {rows.map((f) => {
                   const on = selected.includes(f.id);
                   return (

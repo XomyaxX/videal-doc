@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { openPayload, requireMember } from "@/lib/chat-server";
-import { extractUrls, type MediaItem, type MediaTab } from "@/lib/chat-media";
+import { extractUrls, safeHttpUrl, type MediaItem, type MediaTab } from "@/lib/chat-media";
 import { fullName } from "@/lib/names";
+import { asSize } from "@/lib/file-size";
 
 const PAGE = 40;
 
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
             messageId: m.id,
             createdAt: m.createdAt.toISOString(),
             authorName,
-            url: urls[i],
+            url: safeHttpUrl(urls[i]),
             text: payload?.text || "",
           });
         }
@@ -128,7 +129,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       blobId: b.id,
       mime: b.mime,
       name: b.originalName,
-      size: b.size,
+      size: asSize(b.size),
     };
     if (tab === "voices") {
       const payload = await openPayload(msg.iv, msg.ciphertext);

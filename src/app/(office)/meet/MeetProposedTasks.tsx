@@ -33,7 +33,7 @@ export function MeetProposedTasks({ meetingId, canLead }: { meetingId: string; c
 
   if (!items.length && !seeded.length) {
     return (
-      <div className="mt-4 rounded-2xl border border-line bg-white px-4 py-3">
+      <div className="mt-4 rounded-2xl border border-line bg-card px-4 py-3">
         <h3 className="font-serif text-lg text-navy">Предложить в производство</h3>
         <p className="mt-2 text-sm text-muted">Явных поручений в разговоре не назвали. Задачи сами не создаём — только если руководитель добавит их вручную в производстве.</p>
       </div>
@@ -57,7 +57,7 @@ export function MeetProposedTasks({ meetingId, canLead }: { meetingId: string; c
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-line bg-white px-4 py-3">
+    <div className="mt-4 rounded-2xl border border-line bg-card px-4 py-3">
       <h3 className="font-serif text-lg text-navy">Предложить в производство</h3>
       {seeded.length ? (
         <p className="mt-2 text-sm text-muted">Уже создано задач: {seeded.length}. Откройте «Мои задачи» / производство.</p>

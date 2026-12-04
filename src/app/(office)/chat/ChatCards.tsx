@@ -64,7 +64,7 @@ export function PollCard({
               disabled={poll.closed || busy}
               onClick={() => void vote(o.id)}
               className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-sm ${
-                o.me ? "border-gold bg-[#fff8ec]" : "border-line bg-white"
+                o.me ? "border-gold bg-[var(--gold-bg)]" : "border-line bg-card"
               } disabled:opacity-80`}
             >
               <span
@@ -156,7 +156,7 @@ export function AskCard({
             <li key={t.id} className="flex items-center gap-2 text-sm">
               <span
                 className={`flex h-5 w-5 items-center justify-center rounded-full ${
-                  r ? "bg-[var(--st-approved)] text-white" : "border border-line bg-white text-muted"
+                  r ? "bg-[var(--st-approved)] text-white" : "border border-line bg-card text-muted"
                 }`}
               >
                 {r ? <Check size={12} /> : null}

@@ -8,6 +8,8 @@ type Person = { id: string; lastName: string; firstName: string; middleName: str
 type Dept = { id: string; name: string };
 type Overlay = { ymd: string; label: string; href: string; tone: "gold" | "ok" | "wait" | "navy" };
 
+type HolidayMark = { ymd: string; title: string; kind: string; dayOff: boolean };
+
 type EventRow = {
   id: string;
   title: string;
@@ -87,12 +89,15 @@ export function CalendarBoard({
   departments,
   meId,
   overlays,
+  holidays = [],
 }: {
   people: Person[];
   departments: Dept[];
   meId: string;
   overlays: Overlay[];
+  holidays?: HolidayMark[];
 }) {
+  const holidayMap = useMemo(() => new Map(holidays.map((h) => [h.ymd, h])), [holidays]);
   const now = new Date();
   const [year, setYear] = useState(Number(ymdOf(now).slice(0, 4)));
   const [month, setMonth] = useState(Number(ymdOf(now).slice(5, 7)) - 1);
@@ -309,6 +314,19 @@ export function CalendarBoard({
         </div>
       </div>
 
+      {(() => {
+        const pref = `${year}-${String(month + 1).padStart(2, "0")}-`;
+        const mh = holidays.filter((h) => h.ymd.startsWith(pref));
+        return mh.length ? (
+          <div className="mb-2 flex flex-wrap gap-2 text-xs">
+            {mh.map((h) => (
+              <span key={h.ymd} className={`rounded-md px-2 py-0.5 ${h.kind === "corporate" || !h.dayOff ? "bg-gold/20 text-gold" : "bg-red-100 text-red-700"}`}>
+                🎉 {Number(h.ymd.slice(8))} — {h.title}
+              </span>
+            ))}
+          </div>
+        ) : null;
+      })()}
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold uppercase tracking-wide text-muted">
         {WEEKDAYS.map((w) => (
           <div key={w} className="py-1">
@@ -327,7 +345,7 @@ export function CalendarBoard({
                     return (
                       <div
                         key={`e${w}-${i}`}
-                        className="rounded-xl bg-white/40"
+                        className="rounded-xl bg-card/40"
                         style={{ minHeight: 118 }}
                       />
                     );
@@ -335,6 +353,8 @@ export function CalendarBoard({
                   const { evs, extra } = itemsFor(ymd);
                   const isToday = ymd === today;
                   const isPast = ymd < today;
+                  const hol = holidayMap.get(ymd);
+                  const holCorp = hol && (hol.kind === "corporate" || !hol.dayOff);
                   return (
                     <div
                       key={ymd}
@@ -364,13 +384,23 @@ export function CalendarBoard({
                         }
                       }}
                       className={`cursor-pointer rounded-xl border p-2 text-left ${
-                        isToday ? "border-gold bg-white" : isPast ? "border-line bg-white/50 text-muted" : "border-line bg-card"
+                        isToday ? "border-gold bg-card" : isPast ? "border-line bg-card/50 text-muted" : "border-line bg-card"
                       }`}
-                      style={{ minHeight: 118 }}
+                      style={{ minHeight: 118, ...(hol ? { background: holCorp ? "rgba(201,162,39,0.12)" : "rgba(220,38,38,0.08)" } : {}) }}
+                      title={hol ? hol.title : undefined}
                     >
-                      <div className={`text-sm font-semibold ${isToday ? "text-gold" : "text-navy"}`}>
+                      <div className={`flex items-center gap-1 text-sm font-semibold ${isToday ? "text-gold" : hol && !holCorp ? "text-red-700" : "text-navy"}`}>
                         {Number(ymd.slice(8))}
+                        {hol ? (
+                          <span
+                            title={hol.title}
+                            className={`truncate rounded px-1 text-[10px] font-medium ${holCorp ? "bg-gold/20 text-gold" : "bg-red-100 text-red-700"}`}
+                          >
+                            🎉 {hol.dayOff ? "праздн." : hol.kind === "workday_override" ? "раб." : "корп."}
+                          </span>
+                        ) : null}
                       </div>
+                      {hol ? <div className="truncate text-[10px] text-muted">{hol.title}</div> : null}
                       <div className="mt-1 space-y-1">
                         {evs.slice(0, 2).map((ev) => (
                           <span
@@ -565,7 +595,7 @@ export function CalendarBoard({
                       key={id}
                       type="button"
                       onClick={() => setWho(id)}
-                      className={`rounded-xl px-3 py-1.5 text-sm font-semibold ${who === id ? "bg-navy !text-white" : "border border-line bg-white text-navy"}`}
+                      className={`rounded-xl px-3 py-1.5 text-sm font-semibold ${who === id ? "bg-navy !text-white" : "border border-line bg-card text-navy"}`}
                     >
                       {label}
                     </button>
@@ -581,7 +611,7 @@ export function CalendarBoard({
                   </Select>
                 ) : null}
                 {who === "list" ? (
-                  <div className="max-h-48 overflow-auto rounded-xl border border-line bg-white p-2">
+                  <div className="max-h-48 overflow-auto rounded-xl border border-line bg-card p-2">
                     {people.map((p) => {
                       const on = selected.includes(p.id);
                       return (

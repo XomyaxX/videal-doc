@@ -16,6 +16,7 @@ type Snap = {
   inSource: string;
   stationBound?: boolean;
   stationMac?: string;
+  required?: boolean;
 };
 
 function clock(iso: string | null) {
@@ -75,10 +76,12 @@ export function PresenceCard() {
   }
 
   if (!snap || snap.leave) return null;
+  const required = snap.required !== false;
+  if (!required && !snap.inAt) return null;
   if (!snap.weekdayWork && !snap.inAt) return null;
 
-  const needIn = !snap.inAt;
-  const needOut = Boolean(snap.inAt && !snap.outAt);
+  const needIn = required && !snap.inAt;
+  const needOut = required && Boolean(snap.inAt && !snap.outAt);
   const highlight = (needIn && snap.morningWindow) || (needOut && snap.eveningWindow);
   if (!needIn && !needOut && !snap.inAt) return null;
 
