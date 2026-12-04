@@ -80,7 +80,7 @@ export function NewAdvanceForm({ funds, preselect }: { funds: FundOpt[]; presele
           </p>
           <div className="mt-3 space-y-3">
             {groups.map(([label, rows]) => (
-              <div key={label} className="rounded-xl border border-line bg-white p-2">
+              <div key={label} className="rounded-xl border border-line bg-card p-2">
                 <div className="mb-1 px-2 text-sm font-semibold text-navy">{label}</div>
                 {rows.map((f) => {
                   const on = selected.includes(f.id);

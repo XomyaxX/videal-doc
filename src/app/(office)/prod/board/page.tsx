@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui";
 import { STAGE_LABEL, ANIM_STAGES, MODEL_STAGES, canApproveProdTask, canLeadProd } from "@/lib/prod";
 import { AI_WORK_STAGES, pipelineKindLabel, taskPipelineKind, userPipelineKinds } from "@/lib/prod-kinds";
-import { ASSIGNED_BY_SELECT, taskListWhere, taskTitle } from "@/lib/prod-server";
+import { ASSIGNED_BY_SELECT, prodTaskWhere, taskTitle } from "@/lib/prod-server";
+import { isPipeManager, pipeLiveStatus } from "@/lib/pipe-board";
 import { pairNames } from "@/lib/names";
 import { fmtDate } from "@/lib/dates";
 import { BoardKanban, type BoardCard, type BoardCol } from "./BoardKanban";
@@ -29,21 +30,24 @@ export default async function ProdBoardPage({
   const sp = await searchParams;
   const kinds = userPipelineKinds(user);
   const onlyAi = kinds.length === 1 && kinds[0] === "ai";
-  const tab = sp.tab || (onlyAi ? "ai" : "anim");
+  const tab = sp.tab || "pipe";
+  void onlyAi;
   const stages =
     tab === "model"
       ? [...MODEL_STAGES]
       : tab === "ai"
         ? [...AI_WORK_STAGES]
-        : tab === "all"
+        : tab === "all" || tab === "pipe"
           ? undefined
           : [...ANIM_STAGES];
   const lead = canLeadProd(user);
   const scope = lead ? "dept" : "mine";
   const tasks = await prisma.task.findMany({
     where: {
-      ...taskListWhere(user, scope),
-      ...(stages ? { stage: { in: [...stages] } } : {}),
+      AND: [
+        prodTaskWhere(user, scope),
+        tab === "pipe" ? { kind: "pipe" } : stages ? { stage: { in: [...stages] } } : {},
+      ],
     },
     include: {
       assignee: { include: { department: true } },
@@ -53,13 +57,29 @@ export default async function ProdBoardPage({
       scene: { include: { episode: { include: { show: { select: { pipelineKind: true } } } } } },
       asset: { include: { episode: { include: { show: { select: { pipelineKind: true } } } } } },
       episode: { include: { show: { select: { pipelineKind: true } } } },
+      pipeProject: { select: { name: true } },
+      pipeChapter: { select: { name: true } },
+      crew: { include: { user: { select: { lastName: true, firstName: true, middleName: true } } } },
     },
     orderBy: [{ dueAt: "asc" }, { updatedAt: "desc" }],
-    take: 400,
+    take: 800,
   });
   const showNa = tasks.some((t) => t.status === "na");
   const columns = showNa ? [...COLS, NA_COL] : COLS;
-  const cards: BoardCard[] = tasks.map((t) => ({
+  const pipeManager = isPipeManager(user);
+  const cards: BoardCard[] = tasks.map((t) =>
+    t.kind === "pipe"
+      ? {
+          id: t.id,
+          status: pipeLiveStatus(t.status),
+          stageLabel: [t.pipeProject?.name, t.pipeChapter?.name].filter(Boolean).join(" · ") || "Пайплайн",
+          kindLabel: "Пайплайн",
+          title: taskTitle(t),
+          assignee: t.crew.length ? t.crew.map((c) => pairNames(c.user, null)).join(", ") : pairNames(t.assignee, t.helper),
+          canApprove: pipeManager,
+          due: t.dueAt ? fmtDate(t.dueAt) : "",
+        }
+      : {
     id: t.id,
     status: t.status,
     stageLabel: STAGE_LABEL[t.stage] || t.stage,
@@ -68,7 +88,8 @@ export default async function ProdBoardPage({
     assignee: pairNames(t.assignee, t.helper),
     canApprove: canApproveProdTask(user, t),
     due: t.dueAt ? fmtDate(t.dueAt) : "",
-  }));
+        },
+  );
 
   return (
     <div className="-mx-4 md:-mx-6">
@@ -82,6 +103,9 @@ export default async function ProdBoardPage({
           }
         />
         <div className="mb-4 flex flex-wrap gap-2">
+          <Link className={tabCls(tab === "pipe")} href="/prod/board?tab=pipe">
+            Пайплайн
+          </Link>
           {kinds.includes("e02") ? (
             <>
               <Link className={tabCls(tab === "anim")} href="/prod/board?tab=anim">
@@ -102,11 +126,11 @@ export default async function ProdBoardPage({
           </Link>
         </div>
       </div>
-      <BoardKanban columns={columns} initial={cards} canLead={lead} />
+      <BoardKanban key={tab} columns={columns} initial={cards} canLead={lead} />
     </div>
   );
 }
 
 function tabCls(on: boolean) {
-  return `rounded-xl px-3 py-2 text-sm font-semibold ${on ? "bg-navy !text-white" : "border border-line bg-white text-navy"}`;
+  return `rounded-xl px-3 py-2 text-sm font-semibold ${on ? "bg-navy !text-white" : "border border-line bg-card text-navy"}`;
 }

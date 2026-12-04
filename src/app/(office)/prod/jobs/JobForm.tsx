@@ -84,7 +84,7 @@ export function JobForm({
         </Field>
       </div>
       <Field label="Команда" hint="Потом можно добавить. Автораздача сажает подзадачи только на этих людей.">
-        <div className="max-h-72 space-y-1 overflow-auto rounded-xl border border-line bg-white p-2">
+        <div className="max-h-72 space-y-1 overflow-auto rounded-xl border border-line bg-card p-2">
           {people.map((p) => (
             <label key={p.id} className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-paper">
               <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} className="mt-1" />

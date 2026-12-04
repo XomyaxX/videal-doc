@@ -182,7 +182,7 @@ function FileList({
                 <span className="mt-1 block text-xs text-muted">{name}</span>
               </a>
             ) : mode === "pdf" ? (
-              <iframe title={name} src={href} className="h-56 w-full rounded-xl border border-line bg-white" />
+              <iframe title={name} src={href} className="h-56 w-full rounded-xl border border-line bg-card" />
             ) : mode === "docx" ? (
               <DocxPreview src={href} compact />
             ) : (

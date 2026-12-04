@@ -124,7 +124,7 @@ export function AccessDialog({
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Поиск по фамилии"
-                  className="mt-3 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+                  className="mt-3 w-full rounded-xl border border-line bg-card px-3 py-2 text-sm"
                 />
                 <div className="mt-2 flex gap-2 text-xs">
                   <button
@@ -144,7 +144,7 @@ export function AccessDialog({
                   ) : (
                     shown.map((p) => (
                       <li key={p.id}>
-                        <label className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-white">
+                        <label className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-card">
                           <input
                             type="checkbox"
                             checked={selectedSet.has(p.id)}

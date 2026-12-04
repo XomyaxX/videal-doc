@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { TeamChat } from "@/components/TeamChat";
 import { PIPE_MANAGER_STATUSES, PIPE_STATUS_LABEL, PIPE_WORKER_STATUSES, pipeLiveStatus, ymd } from "@/lib/pipe-board";
 import "./pipeline-desk.css";
+import { PipeMediaLightbox, PipeMediaThumb } from "./PipeMediaLightbox";
 
 export type Person = { id: string; name: string };
-export type FileChip = { id: string; name: string };
+export type FileChip = { id: string; name: string; mimeType: string; size?: number };
 export type PipeTask = {
   id: string;
   title: string;
@@ -69,6 +70,50 @@ export function PipeTaskPopup({
   onAct: (body: Record<string, unknown>) => Promise<{ id?: string } | null>;
   onUploaded: () => void;
 }) {
+  const [removedFiles, setRemovedFiles] = useState<string[]>([]);
+  const [fileOrder, setFileOrder] = useState<string[] | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [lightboxId, setLightboxId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [linkEdit, setLinkEdit] = useState<string | null>(null);
+
+  async function saveLink() {
+    if (linkEdit == null) return;
+    const v = linkEdit.trim();
+    setLinkEdit(null);
+    if (v !== (task.projectUrl || "")) await onAct({ action: "updateTask", taskId: task.id, projectUrl: v });
+  }
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1600);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  const orderedFiles = (() => {
+    if (!fileOrder) return task.files;
+    const pos = new Map(fileOrder.map((id, i) => [id, i]));
+    return [...task.files].sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+  })();
+  async function dropOn(targetId: string) {
+    const src = dragId;
+    setDragId(null);
+    if (!src || src === targetId) return;
+    const prev = orderedFiles.map((f) => f.id);
+    const next = prev.filter((id) => id !== src);
+    next.splice(next.indexOf(targetId), 0, src);
+    setFileOrder(next);
+    const res = await fetch(`/api/prod/tasks/${task.id}/files/reorder`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds: next }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setFileOrder(prev);
+      window.alert(data.error || "Не удалось сохранить порядок");
+      return;
+    }
+    onUploaded();
+  }
   const statuses = manager ? PIPE_MANAGER_STATUSES : PIPE_WORKER_STATUSES;
   const statusValue = pipeLiveStatus(task.status);
   const start = task.startsAt ? ymd(new Date(task.startsAt)) : "";
@@ -95,6 +140,7 @@ export function PipeTaskPopup({
     if (!task.projectUrl) return;
     try {
       await navigator.clipboard.writeText(task.projectUrl);
+      setCopied(true);
     } catch {
       window.prompt("Ссылка", task.projectUrl);
     }
@@ -194,17 +240,67 @@ export function PipeTaskPopup({
               </div>
               <div className="text-sm">
                 Ссылка на проект
-                {task.projectUrl ? (
+                {linkEdit != null ? (
+                  <form
+                    className="mt-1 flex flex-wrap gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void saveLink();
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      autoFocus
+                      value={linkEdit}
+                      onChange={(e) => setLinkEdit(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.stopPropagation();
+                          setLinkEdit(null);
+                        }
+                      }}
+                      placeholder="D:\\Data\\Scenes\\… или ссылка"
+                      className="min-w-[220px] flex-1 rounded-xl border border-line bg-card px-3 py-2 text-sm text-ink"
+                    />
+                    <button type="submit" className="rounded-xl border border-gold bg-card px-3 py-2 text-sm font-semibold">
+                      Сохранить
+                    </button>
+                    <button type="button" className="rounded-xl border border-line px-3 py-2 text-sm" onClick={() => setLinkEdit(null)}>
+                      Отмена
+                    </button>
+                  </form>
+                ) : task.projectUrl ? (
                   <div className="mt-1 flex flex-wrap gap-2">
-                    <button type="button" className="rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold" onClick={() => void copyLink()}>
+                    <button
+                      type="button"
+                      title="Нажмите, чтобы скопировать"
+                      className="cursor-pointer break-all rounded-xl border border-line bg-card px-3 py-2 text-left text-sm font-semibold hover:bg-paper-2"
+                      onClick={() => void copyLink()}
+                    >
                       {task.projectUrl}
                     </button>
-                    <button type="button" className="rounded-xl border border-gold px-3 py-2 text-sm font-semibold" onClick={() => void pasteLink()}>
+                    <button
+                      type="button"
+                      title="Изменить ссылку"
+                      className="rounded-xl border border-gold px-3 py-2 text-sm font-semibold"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLinkEdit(task.projectUrl || "");
+                      }}
+                    >
                       ✎
                     </button>
                   </div>
                 ) : (
-                  <button type="button" className="mt-1 rounded-xl border border-dashed border-gold px-3 py-2 text-sm font-semibold" onClick={() => void pasteLink()}>
+                  <button
+                    type="button"
+                    className="mt-1 rounded-xl border border-dashed border-gold px-3 py-2 text-sm font-semibold"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLinkEdit("");
+                    }}
+                  >
                     + Ссылка на проект
                   </button>
                 )}
@@ -221,10 +317,10 @@ export function PipeTaskPopup({
               Ссылка на проект
               {task.projectUrl ? (
                 <div className="mt-1 flex flex-wrap gap-2">
-                  <button type="button" className="rounded-xl border border-gold bg-white px-3 py-2 text-sm font-semibold" onClick={() => void openProject()}>
+                  <button type="button" className="rounded-xl border border-gold bg-card px-3 py-2 text-sm font-semibold" onClick={() => void openProject()}>
                     Открыть проект
                   </button>
-                  <button type="button" className="rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold" onClick={() => void copyLink()}>
+                  <button type="button" className="rounded-xl border border-line bg-card px-3 py-2 text-sm font-semibold" onClick={() => void copyLink()}>
                     Копировать
                   </button>
                 </div>
@@ -235,6 +331,11 @@ export function PipeTaskPopup({
           </div>
         )}
 
+        {copied ? (
+          <div role="status" className="pointer-events-none fixed bottom-6 left-1/2 z-[200] -translate-x-1/2 rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white shadow-[var(--shadow)]">
+            Скопировано
+          </div>
+        ) : null}
         <div className="mt-4">
           <p className="text-sm text-muted">Описание задачи</p>
           {manager ? (
@@ -250,11 +351,49 @@ export function PipeTaskPopup({
           )}
         </div>
 
+        {lightboxId && (
+          <PipeMediaLightbox
+            files={orderedFiles.filter((f) => !removedFiles.includes(f.id))}
+            id={lightboxId}
+            onChange={setLightboxId}
+            onClose={() => setLightboxId(null)}
+          />
+        )}
         <div className="pipe-media mt-4">
-          {task.files.map((f) => (
-            <a key={f.id} href={`/api/prod/files/${f.id}`} className="add" target="_blank" rel="noreferrer">
-              {f.name}
-            </a>
+          {orderedFiles.filter((f) => !removedFiles.includes(f.id)).map((f) => (
+            <div
+              key={f.id}
+              className={`pipe-media-item${dragId === f.id ? " is-dragging" : ""}`}
+              draggable
+              title="Перетащите, чтобы изменить порядок"
+              onDragStart={(e) => { setDragId(f.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", f.id); }}
+              onDragEnd={() => setDragId(null)}
+              onDragOver={(e) => { if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }}
+              onDrop={(e) => { e.preventDefault(); void dropOn(f.id); }}
+            >
+              <PipeMediaThumb file={f} onOpen={() => setLightboxId(f.id)} />
+              <button
+                type="button"
+                className="pipe-media-del"
+                title="Удалить файл"
+                aria-label={`Удалить ${f.name}`}
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  if (!window.confirm(`Удалить файл «${f.name}»?`)) return;
+                  setRemovedFiles((xs) => [...xs, f.id]);
+                  const res = await fetch(`/api/prod/files/${f.id}`, { method: "DELETE" });
+                  if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    setRemovedFiles((xs) => xs.filter((x) => x !== f.id));
+                    window.alert(data.error || "Не удалось удалить");
+                    return;
+                  }
+                  onUploaded();
+                }}
+              >
+                ×
+              </button>
+            </div>
           ))}
           <label>
             + Приложить медиа
@@ -265,13 +404,10 @@ export function PipeTaskPopup({
                 const file = e.target.files?.[0];
                 e.target.value = "";
                 if (!file) return;
-                const body = new FormData();
-                body.set("file", file);
-                body.set("kind", "ref");
-                const res = await fetch(`/api/prod/tasks/${task.id}/files`, { method: "POST", body });
-                if (!res.ok) {
-                  const data = await res.json().catch(() => ({}));
-                  window.alert(data.error || "Не загрузилось");
+                const { uploadProdTaskFile } = await import("@/lib/prod-upload");
+                const r = await uploadProdTaskFile(task.id, file, "ref");
+                if (!r.ok) {
+                  window.alert(r.error || "Не загрузилось");
                   return;
                 }
                 onUploaded();

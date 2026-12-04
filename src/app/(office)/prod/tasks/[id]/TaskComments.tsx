@@ -57,7 +57,7 @@ export function TaskComments({
           {comments.map((c) => (
             <li
               key={c.id}
-              className={`rounded-xl px-3 py-2 ${c.authorId === me ? "bg-paper" : "border border-line bg-white"}`}
+              className={`rounded-xl px-3 py-2 ${c.authorId === me ? "bg-paper" : "border border-line bg-card"}`}
             >
               <div className="flex justify-between gap-2 text-xs text-muted">
                 <span className="font-semibold text-navy">{c.authorName}</span>

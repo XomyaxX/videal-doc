@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string;
   if (req.nextUrl.searchParams.get("preview") === "1" && rec.previewFileId) {
     const stored = await prisma.storedFile.findUnique({ where: { id: rec.previewFileId } });
     if (stored) {
-      const buffer = await readFile(/* turbopackIgnore: true */ assertInside(fileRoot(), path.join(fileRoot(), stored.path)));
+      const buffer = await readFile(/* turbopackIgnore: true */ assertInside(fileRoot(), path.join(/* turbopackIgnore: true */ fileRoot(), stored.path)));
       return new NextResponse(new Uint8Array(buffer), {
         headers: {
           "Content-Type": "model/gltf-binary",
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string;
     if (rec.fileId) {
       const stored = await prisma.storedFile.findUnique({ where: { id: rec.fileId } });
       if (stored) {
-        buffer = await readFile(/* turbopackIgnore: true */ assertInside(fileRoot(), path.join(fileRoot(), stored.path)));
+        buffer = await readFile(/* turbopackIgnore: true */ assertInside(fileRoot(), path.join(/* turbopackIgnore: true */ fileRoot(), stored.path)));
         mime = stored.mimeType || mime;
         name = stored.originalName || name;
       } else {

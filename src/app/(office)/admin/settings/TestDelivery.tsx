@@ -134,7 +134,7 @@ export function TestDelivery({ people }: { people: Person[] }) {
         />
       </Field>
       {!picked ? (
-        <ul className="rounded-xl border border-line bg-white">
+        <ul className="rounded-xl border border-line bg-card">
           {filtered.map((p) => (
             <li key={p.id}>
               <button
@@ -159,7 +159,7 @@ export function TestDelivery({ people }: { people: Person[] }) {
       {qr ? (
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qr} alt="QR входа" className="mx-auto rounded-xl border border-line bg-white p-2" />
+          <img src={qr} alt="QR входа" className="mx-auto rounded-xl border border-line bg-card p-2" />
           <p className="mt-2 text-center text-sm text-muted">
             Камера телефона должна открыть страницу подтверждения входа. Живой вход — с другого компьютера после пароля.
           </p>

@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui";
-import { isHrAddressee } from "@/lib/leaders";
+import { isGeneralDirector, isHrAddressee } from "@/lib/leaders";
 import { fullName } from "@/lib/names";
 import { StatementForm } from "./StatementForm";
 
@@ -15,6 +15,7 @@ export default async function NewStatementPage() {
   const managers = people.filter((p) => p.id !== user.id && isHrAddressee(p));
   const me = await prisma.user.findUnique({ where: { id: user.id } });
   const defaultManagerId = me?.managerId && managers.some((m) => m.id === me.managerId) ? me.managerId : managers[0]?.id || "";
+  const ceoId = managers.find((m) => isGeneralDirector(m))?.id || "";
   return (
     <div>
       <PageHeader
@@ -27,6 +28,7 @@ export default async function NewStatementPage() {
           name: `${fullName(m)}${m.position?.name ? ` — ${m.position.name}` : ""}`,
         }))}
         defaultManagerId={defaultManagerId}
+        ceoId={ceoId}
       />
     </div>
   );

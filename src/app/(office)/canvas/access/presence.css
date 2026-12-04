@@ -1,0 +1,67 @@
+/*
+ * @videal-doc/canvas-presence — шапка присутствия и плашка «следовать».
+ * Токены — макет «Холста» 2.1-a (/workspace/videal-doc-canvas-redesign-mockup-20261110/styles.css, NOTES.md):
+ * --cv-bg-panel/-elev/-active/-hover, --cv-text/-2/-on-accent, --cv-border, --cv-focus, --cv-shadow-1/-2,
+ * --cv-r-1/-2/-3/-full, --cv-s-1…3, --cv-h-sm, --cv-fs-11/-13, --cv-d-fast/-base, --cv-ease. Фолбэк в var() — значение светлой темы макета;
+ * тёмную тему даёт CRM через [data-theme=dark] (переопределяет те же токены).
+ * Шрифт — inherit (в макете токена шрифта нет, Inter задан на body). Без токена в макете — свои переменные пакета с фолбэком из макета: --cv-presence-online (#2fb36d, `.dot-online`).
+ * Анимируются только opacity/transform; prefers-reduced-motion — без анимаций (как `:root` макета: длительности 0).
+ */
+.cv-presence-avatars { display: inline-flex; align-items: center; }
+.cv-presence-avatar + .cv-presence-avatar, .cv-presence-avatar + .cv-presence-more { margin-left: -6px; } /* перекрытие 6 px, как .avs макета */
+.cv-presence-watchers { margin-left: var(--cv-s-2, 8px); }
+.cv-presence-avatar, .cv-presence-more {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--cv-r-full, 999px);
+  font-weight: 600; font-size: 10px; line-height: 1; font-family: inherit;
+  box-shadow: 0 0 0 2px var(--cv-bg-panel, #ffffff);
+}
+.cv-presence-avatar {
+  background: var(--cv-presence-color, var(--cv-accent, #2b5fe8)); color: var(--cv-text-on-accent, #ffffff); cursor: pointer;
+  transition: transform var(--cv-d-fast, 120ms) var(--cv-ease, cubic-bezier(.2, 0, 0, 1));
+}
+.cv-presence-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.cv-presence-avatar:hover { transform: translateY(-1px); z-index: 1; }
+.cv-presence-avatar:active { transform: scale(.98); }
+.cv-presence-avatar:focus-visible { outline: 2px solid var(--cv-focus, #2b5fe8); outline-offset: 2px; z-index: 2; }
+.cv-presence-avatar.is-following { box-shadow: 0 0 0 2px var(--cv-bg-panel, #ffffff), 0 0 0 4px var(--cv-presence-color, var(--cv-accent, #2b5fe8)); z-index: 1; }
+/* точка присутствия (макет .dot-online): активен за последние 30 с */
+.cv-presence-avatar.is-online::after {
+  content: ""; position: absolute; right: -1px; bottom: -1px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--cv-presence-online, #2fb36d); box-shadow: 0 0 0 2px var(--cv-bg-panel, #ffffff);
+}
+.cv-presence-more { background: var(--cv-bg-active, rgba(23, 24, 28, .09)); color: var(--cv-text-2, #5b5e68); cursor: default; }
+/* «за вами следят» — бейдж макета (.badge.accent) */
+.cv-presence-watchers {
+  display: inline-flex; align-items: center; gap: var(--cv-s-1, 4px); height: 20px; padding: 0 6px; border-radius: var(--cv-r-1, 4px);
+  background: var(--cv-accent-soft, #e8eefd); color: var(--cv-accent-text, #1f4fd1);
+  font-weight: 500; font-size: var(--cv-fs-11, 11px); line-height: 1; font-family: inherit; font-variant-numeric: tabular-nums;
+}
+/* плашка «Вы следуете за …»: поповер макета (bg-elev, border, shadow-2, r-3) + слева полоса цвета участника */
+.cv-follow-banner {
+  position: absolute; z-index: 30; left: 50%; top: var(--cv-s-3, 12px); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: var(--cv-s-2, 8px);
+  height: var(--cv-h-md, 32px); padding: 0 var(--cv-s-1, 4px) 0 var(--cv-s-3, 12px);
+  border: 1px solid var(--cv-border, #e6e6ea); border-left: 3px solid var(--cv-presence-color, var(--cv-accent, #2b5fe8));
+  border-radius: var(--cv-r-3, 8px); background: var(--cv-bg-elev, #ffffff); color: var(--cv-text, #17181c);
+  box-shadow: var(--cv-shadow-2, 0 8px 24px rgba(16, 17, 20, .12), 0 2px 6px rgba(16, 17, 20, .06));
+  font-weight: 400; font-size: var(--cv-fs-13, 13px); line-height: 1.4; font-family: inherit; white-space: nowrap;
+  animation: cv-presence-in var(--cv-d-base, 180ms) var(--cv-ease, cubic-bezier(.2, 0, 0, 1));
+}
+.cv-follow-banner > svg { color: var(--cv-presence-color, var(--cv-accent, #2b5fe8)); flex: none; }
+.cv-follow-banner b { font-weight: 600; }
+.cv-follow-exit { /* макет .icon-btn.sm */
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--cv-r-2, 6px);
+  background: transparent; color: var(--cv-text-2, #5b5e68); cursor: pointer;
+  transition: background var(--cv-d-fast, 120ms) var(--cv-ease, cubic-bezier(.2, 0, 0, 1)), color var(--cv-d-fast, 120ms) var(--cv-ease, cubic-bezier(.2, 0, 0, 1));
+}
+.cv-follow-exit:hover { background: var(--cv-bg-hover, rgba(23, 24, 28, .05)); color: var(--cv-text, #17181c); }
+.cv-follow-exit:focus-visible { outline: 2px solid var(--cv-focus, #2b5fe8); outline-offset: 1px; }
+.cv-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* макет: появление поповера — fade + сдвиг 6 px + scale .98→1 */
+@keyframes cv-presence-in { from { opacity: 0; transform: translate(-50%, -6px) scale(.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .cv-presence-avatar, .cv-follow-exit { transition: none; }
+  .cv-follow-banner { animation: none; }
+  .cv-presence-avatar:hover, .cv-presence-avatar:active { transform: none; }
+}

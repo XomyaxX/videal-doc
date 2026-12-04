@@ -313,7 +313,7 @@ export function VoiceRecorder({
         <div className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1 ${danger ? "bg-bad/10" : "bg-paper"}`}>
           <button
             type="button"
-            className="rounded-lg p-2 text-bad hover:bg-white"
+            className="rounded-lg p-2 text-bad hover:bg-card"
             title="Отменить"
             onClick={() => finish("drop")}
           >
@@ -351,7 +351,7 @@ export function VoiceRecorder({
         </div>
       ) : null}
       {recording && (liveText || sttOk === false) ? (
-        <p className="absolute bottom-full left-12 right-3 mb-1 max-h-16 overflow-y-auto rounded-lg bg-white/90 px-2 py-1 text-[11px] text-muted">
+        <p className="absolute bottom-full left-12 right-3 mb-1 max-h-16 overflow-y-auto rounded-lg bg-card/90 px-2 py-1 text-[11px] text-muted">
           {sttOk === false ? "Расшифровка в этом браузере недоступна" : liveText}
         </p>
       ) : null}

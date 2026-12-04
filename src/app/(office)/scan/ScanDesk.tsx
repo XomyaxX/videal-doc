@@ -5,6 +5,7 @@ import { Button, Card, Field, Input, Select } from "@/components/ui";
 import { scanFiles, type ScanHit } from "@/lib/scan-client";
 import { parseFnsQr } from "@/lib/qr";
 import { formatMoney, kopecksToRub } from "@/lib/money";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 type Draft = {
   hit: ScanHit;
@@ -91,7 +92,7 @@ export function ScanDesk({
       fd.set("fd", item.fd);
       fd.set("fp", item.fp);
       fd.set("note", item.note);
-      const res = await fetch(`/api/advances/${target}/receipts`, { method: "POST", body: fd });
+      const res = await postFormWithBigFiles(`/api/advances/${target}/receipts`, fd);
       if (!res.ok) {
         const data = await res.json();
         setMsg(data.error || "Ошибка чека");

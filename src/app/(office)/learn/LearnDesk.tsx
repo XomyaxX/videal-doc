@@ -214,7 +214,7 @@ export function LearnDesk({
       />
 
       {folderOpen ? (
-        <form onSubmit={(e) => void makeFolder(e)} className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-white p-3">
+        <form onSubmit={(e) => void makeFolder(e)} className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-card p-3">
           <Field label="Новая папка">
             <Input value={folderTitle} onChange={(e) => setFolderTitle(e.target.value)} placeholder="Название" required />
           </Field>
@@ -225,7 +225,7 @@ export function LearnDesk({
       ) : null}
 
       {rename ? (
-        <form onSubmit={(e) => void saveRename(e)} className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-white p-3">
+        <form onSubmit={(e) => void saveRename(e)} className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-card p-3">
           <Field label="Название">
             <Input value={renameVal} onChange={(e) => setRenameVal(e.target.value)} required />
           </Field>
@@ -243,7 +243,7 @@ export function LearnDesk({
       {jobs.length > 0 ? (
         <ul className="mb-4 space-y-2">
           {jobs.map((j) => (
-            <li key={j.id} className="rounded-xl border border-line bg-white px-3 py-2">
+            <li key={j.id} className="rounded-xl border border-line bg-card px-3 py-2">
               <ProgressBar
                 value={j.pct}
                 label={j.name}
@@ -255,7 +255,7 @@ export function LearnDesk({
       ) : null}
 
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white/60 px-6 py-16 text-center">
+        <div className="rounded-2xl border border-dashed border-line bg-card/60 px-6 py-16 text-center">
           <p className="font-serif text-xl text-navy">Пока пусто</p>
           <p className="mt-2 text-muted">Перетащите файлы сюда или нажмите «Добавить». Видео можно до 8 ГБ.</p>
         </div>
@@ -267,7 +267,7 @@ export function LearnDesk({
               <li key={row.id} className="group relative">
                 <a
                   href={row.href}
-                  className="block overflow-hidden rounded-2xl border border-line bg-white shadow-[var(--shadow)] hover:border-gold"
+                  className="block overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow)] hover:border-gold"
                 >
                   <LibraryThumb item={card} className="aspect-[4/3] w-full" />
                   <div className="space-y-1 px-3 py-2">
@@ -285,7 +285,7 @@ export function LearnDesk({
                 <div className="absolute right-2 top-2 hidden gap-1 group-hover:flex">
                   <button
                     type="button"
-                    className="rounded-lg bg-white/90 p-1.5 text-navy shadow hover:bg-gold hover:text-white"
+                    className="rounded-lg bg-card/90 p-1.5 text-navy shadow hover:bg-gold hover:text-white"
                     title="Переименовать"
                     onClick={(e) => {
                       e.preventDefault();
@@ -298,7 +298,7 @@ export function LearnDesk({
                   <button
                     type="button"
                     disabled={busy === row.id}
-                    className="rounded-lg bg-white/90 p-1.5 text-navy shadow hover:bg-bad hover:text-white"
+                    className="rounded-lg bg-card/90 p-1.5 text-navy shadow hover:bg-bad hover:text-white"
                     title="В корзину"
                     onClick={(e) => {
                       e.preventDefault();

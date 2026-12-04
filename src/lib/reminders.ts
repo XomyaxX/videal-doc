@@ -1,14 +1,14 @@
 import { prisma } from "./prisma";
 import { notify } from "./notify";
 import { documentUrgency } from "./notify-urgency";
-import { tickBirthdays } from "./birthdays";
+import { tickGreetings } from "./greetings";
 import { tickDuty } from "./duty";
 import { officeYmd } from "./dates";
 import { daysUntilYmd, dueLabel, issuedYmd, reportDueYmd } from "./report-period";
 import { nasBackupFreshness } from "./nas-backup-status";
 
 export async function tickReminders() {
-  tickBirthdays().catch(() => {});
+  tickGreetings().catch((e) => console.error("greetings", e));
   tickDuty().catch((e) => console.error("duty", e));
   const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
   const last = settings?.lastRemindAt;

@@ -102,7 +102,7 @@ export default async function LibraryPage({
             name="q"
             defaultValue={q}
             placeholder="Название, описание, имя файла"
-            className="w-full rounded-xl border border-line bg-white px-3 py-2.5"
+            className="w-full rounded-xl border border-line bg-card px-3 py-2.5"
           />
         </label>
         {kind ? <input type="hidden" name="kind" value={kind} /> : null}
@@ -115,7 +115,7 @@ export default async function LibraryPage({
       <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         <Link
           href={libHref({ folder, q })}
-          className={`shrink-0 rounded-xl px-3 py-2 text-sm font-semibold ${!kind ? "bg-navy !text-white" : "border border-line bg-white text-navy"}`}
+          className={`shrink-0 rounded-xl px-3 py-2 text-sm font-semibold ${!kind ? "bg-navy !text-white" : "border border-line bg-card text-navy"}`}
         >
           Все
         </Link>
@@ -124,7 +124,7 @@ export default async function LibraryPage({
             key={k.id}
             href={libHref({ folder, q, kind: k.id })}
             className={`shrink-0 rounded-xl px-3 py-2 text-sm font-semibold ${
-              kind === k.id ? "bg-navy !text-white" : "border border-line bg-white text-navy"
+              kind === k.id ? "bg-navy !text-white" : "border border-line bg-card text-navy"
             }`}
           >
             {k.label}

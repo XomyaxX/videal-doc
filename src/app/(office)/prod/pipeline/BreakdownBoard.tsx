@@ -257,7 +257,7 @@ function OrderBar({
       <input
         id={id}
         name={id}
-        className="h-7 w-8 rounded-md border border-line bg-white text-center text-xs font-semibold tabular-nums text-navy"
+        className="h-7 w-8 rounded-md border border-line bg-card text-center text-xs font-semibold tabular-nums text-navy"
         value={val}
         disabled={disabled}
         autoComplete="off"
@@ -886,7 +886,7 @@ function SceneBlock({
           </div>
         </button>
         <div className="hidden w-40 sm:block">
-          <div className="h-2 overflow-hidden rounded-full bg-[#ddd6c8]">
+          <div className="h-2 overflow-hidden rounded-full bg-[var(--st-empty)]">
             <div
               className={`h-full rounded-full transition-[width] duration-500 ${pctBarClass(scene.pct)}`}
               style={{ width: `${scene.pct}%` }}
@@ -895,7 +895,7 @@ function SceneBlock({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {miss > 0 ? (
-            <span className="rounded-full bg-[#fff8ec] px-2 py-0.5 text-xs font-semibold text-gold">{miss} не хватает</span>
+            <span className="rounded-full bg-[var(--gold-bg)] px-2 py-0.5 text-xs font-semibold text-gold">{miss} не хватает</span>
           ) : null}
           {canEdit ? (
             <OrderBar
@@ -1106,7 +1106,7 @@ function ShotCard({
         <button
           type="button"
           disabled={busy}
-          className="mt-2 w-full rounded-lg bg-paper px-2 py-1 text-[11px] font-semibold text-navy hover:bg-[#fff8ec]"
+          className="mt-2 w-full rounded-lg bg-paper px-2 py-1 text-[11px] font-semibold text-navy hover:bg-[var(--gold-bg)]"
           onClick={() => onSpawn({ shotId: shot.id, includeShots: true }, `sh-${shot.id}`)}
         >
           завести {miss.length}
@@ -1173,7 +1173,7 @@ function AssetRow({
           <select
             id={`asset-kind-${asset.id}`}
             name={`asset-kind-${asset.id}`}
-            className="rounded-lg border border-line bg-white px-2 py-1 text-xs text-navy"
+            className="rounded-lg border border-line bg-card px-2 py-1 text-xs text-navy"
             value={asset.kind}
             disabled={busy}
             onChange={(e) => onPost({ action: "patchAsset", assetId: asset.id, kind: e.target.value }, `ak-${asset.id}`)}
@@ -1388,7 +1388,7 @@ function NewEpisodeCard({
   const [name, setName] = useState("");
   const [showId, setShowId] = useState(shows[0]?.id || "");
   return (
-    <details className="rounded-2xl border border-dashed border-line bg-white/50 p-5">
+    <details className="rounded-2xl border border-dashed border-line bg-card/50 p-5">
       <summary className="cursor-pointer font-serif text-xl text-navy">Новая серия</summary>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         {shows.length ? (

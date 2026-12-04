@@ -1,3 +1,4 @@
+import { asSize } from "./file-size";
 import { createHash, randomUUID } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
@@ -89,7 +90,7 @@ export function jobListWhere(user: SessionUser) {
 
 async function ensureJobDir(title: string) {
   const year = new Date().toISOString().slice(0, 4);
-  const dir = path.join(shareRoot(), "Jobs", year, `${safePart(title)}_${Date.now().toString(36)}`);
+  const dir = path.join(/* turbopackIgnore: true */ shareRoot(), "Jobs", year, `${safePart(title)}_${Date.now().toString(36)}`);
   await mkdir(/* turbopackIgnore: true */ dir, { recursive: true });
   await mkdir(/* turbopackIgnore: true */ path.join(dir, "chat"), { recursive: true });
   return dir;
@@ -432,7 +433,7 @@ export function serializeJobFile(jobId: string, f: {
   id: string;
   originalName: string;
   mimeType: string;
-  size: number;
+  size: number | bigint;
   uncPath: string;
 }) {
   const preview = previewMode(f);
@@ -440,7 +441,7 @@ export function serializeJobFile(jobId: string, f: {
     id: f.id,
     originalName: f.originalName,
     mimeType: f.mimeType,
-    size: f.size,
+    size: asSize(f.size),
     uncPath: f.uncPath,
     preview,
     fileUrl: `/api/prod/jobs/${jobId}/file/${f.id}`,

@@ -3,13 +3,12 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { userCan } from "@/lib/types";
 import {
-  PIPE_MANAGER_STATUSES,
-  PIPE_WORKER_STATUSES,
   isPipeDept,
   isPipeManager,
   userPipeDepts,
 } from "@/lib/pipe-board";
-import { loadPipeDesk } from "@/lib/pipe-server";
+import { loadPipeDesk, pipeStatusPatch } from "@/lib/pipe-server";
+import { buildPipeProjectReportPdf } from "@/lib/pdf/pipe-report";
 
 function bad(msg: string, status = 400) {
   return NextResponse.json({ error: msg }, { status });
@@ -116,6 +115,28 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ id: row.id });
     }
+    if (action === "reorderGroups") {
+      if (!manager) return bad("Нет права", 403);
+      const chapterId = String(body.chapterId || "");
+      if (!chapterId) return bad("Нет этапа");
+      const ids: string[] = Array.isArray(body.orderedIds) ? body.orderedIds.map(String) : [];
+      if (new Set(ids).size !== ids.length) return bad("Дубли в списке");
+      const ch = await prisma.pipeChapter.findUnique({ where: { id: chapterId } });
+      if (!ch) return bad("Этап не найден", 404);
+      const all = await prisma.pipeGroup.findMany({
+        where: { chapterId, projectId: ch.projectId },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        select: { id: true },
+      });
+      const known = new Set(all.map((g) => g.id));
+      if (ids.some((id) => !known.has(id))) return bad("Группа не из этого этапа");
+      const picked = new Set(ids);
+      const final = [...ids, ...all.map((g) => g.id).filter((id) => !picked.has(id))];
+      await prisma.$transaction(
+        final.map((id, i) => prisma.pipeGroup.update({ where: { id }, data: { sortOrder: i } })),
+      );
+      return NextResponse.json({ ok: true, orderedIds: final });
+    }
     if (action === "renameGroup") {
       if (!manager) return bad("Нет права", 403);
       await prisma.pipeGroup.update({
@@ -156,6 +177,37 @@ export async function POST(req: NextRequest) {
         where: { projectId: String(body.projectId), userId: String(body.userId) },
       });
       return NextResponse.json({ ok: true });
+    }
+    if (action === "completeProject" || action === "reopenProject") {
+      if (!manager) return bad("Нет права", 403);
+      const projectId = String(body.projectId);
+      const project = await prisma.pipeProject.findUnique({ where: { id: projectId } });
+      if (!project) return bad("Нет проекта", 404);
+      const done = action === "completeProject";
+      await prisma.pipeProject.update({
+        where: { id: projectId },
+        data: done
+          ? { completedAt: new Date(), completedById: session.user.id }
+          : { completedAt: null, completedById: null },
+      });
+      if (done) {
+        try {
+          const r = await buildPipeProjectReportPdf(projectId);
+          return NextResponse.json({ ok: true, reportPath: r.path });
+        } catch (e) {
+          console.error("pipe report on complete", e);
+          return NextResponse.json({ ok: true, reportWarning: "PDF-отчёт не сформирован" });
+        }
+      }
+      return NextResponse.json({ ok: true });
+    }
+    if (action === "generateProjectReport") {
+      if (!manager) return bad("Нет права", 403);
+      const projectId = String(body.projectId);
+      const project = await prisma.pipeProject.findUnique({ where: { id: projectId } });
+      if (!project) return bad("Нет проекта", 404);
+      const r = await buildPipeProjectReportPdf(projectId);
+      return NextResponse.json({ ok: true, reportPath: r.path });
     }
     if (action === "createTask") {
       if (!manager) return bad("Нет права", 403);
@@ -238,15 +290,9 @@ export async function POST(req: NextRequest) {
         }
       }
       if (typeof body.status === "string") {
-        const status = String(body.status) === "appoint" ? "todo" : String(body.status);
-        const allowed = manager ? PIPE_MANAGER_STATUSES : PIPE_WORKER_STATUSES;
-        if (!(allowed as readonly string[]).includes(status)) return bad("Этот статус недоступен");
-        data.status = status;
-        if (status === "wip") {
-          const now = new Date();
-          const start = (data.startsAt as Date | null | undefined) ?? task.startsAt;
-          if (!start || now < start) data.startsAt = now;
-        }
+        const res = pipeStatusPatch(manager, String(body.status), task, data.startsAt as Date | null | undefined);
+        if ("error" in res) return bad(res.error);
+        Object.assign(data, res.data);
       }
       await prisma.task.update({ where: { id }, data });
       if (crewIds) await setTaskCrew(id, crewIds);

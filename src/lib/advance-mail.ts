@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import { sendMail, siteUrl } from "./mail";
-import { readStoredFile } from "./files";
+import { readStoredFileSmall } from "./big-upload";
 import { renderAdvancePdf } from "./pdf/render";
 import { renderAdvanceXlsx } from "./pdf/ao1-xlsx";
 import { formatMoney } from "./money";
@@ -50,7 +50,7 @@ export async function mailAdvanceToAccountant(opts: {
   for (const r of report.receipts) {
     const ids = [r.sourceFileId, ...r.files.map((f) => f.fileId)].filter(Boolean);
     for (const fid of [...new Set(ids)]) {
-      const file = await readStoredFile(fid);
+      const file = await readStoredFileSmall(fid, 8 * 1024 * 1024);
       if (!file) continue;
       if (file.buffer.length > 8 * 1024 * 1024) continue;
       extra += file.buffer.length;

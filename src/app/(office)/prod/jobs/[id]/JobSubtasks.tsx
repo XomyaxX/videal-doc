@@ -79,7 +79,7 @@ export function JobSubtasks({
       <Button type="button" disabled={busy} onClick={assign}>
         Распределить по скилам
       </Button>
-      <form onSubmit={add} className="space-y-3 rounded-xl border border-line bg-white p-3">
+      <form onSubmit={add} className="space-y-3 rounded-xl border border-line bg-card p-3">
         <p className="font-semibold text-navy">Новая подзадача</p>
         <Field label="Название">
           <Input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Скульпт головы, раскадровка сцены 2…" />
@@ -112,7 +112,7 @@ export function JobSubtasks({
               <label
                 key={s.id}
                 className={`cursor-pointer rounded-xl border px-2 py-1 text-sm ${
-                  skillIds.includes(s.id) ? "border-gold bg-paper font-semibold text-navy" : "border-line bg-white"
+                  skillIds.includes(s.id) ? "border-gold bg-paper font-semibold text-navy" : "border-line bg-card"
                 }`}
               >
                 <input type="checkbox" className="sr-only" checked={skillIds.includes(s.id)} onChange={() => toggle(s.id)} />

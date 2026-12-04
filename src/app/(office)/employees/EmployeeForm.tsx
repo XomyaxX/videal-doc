@@ -198,7 +198,7 @@ export function EmployeeForm({
           <Field label="Скилы производства" hint="Можно несколько. Риг могут делать и скульптор, и 3D-аниматор.">
             <div className="grid gap-2 sm:grid-cols-2">
               {skills.map((s) => (
-                <label key={s.id} className="flex items-start gap-2 rounded-xl border border-line bg-white px-3 py-2">
+                <label key={s.id} className="flex items-start gap-2 rounded-xl border border-line bg-card px-3 py-2">
                   <input
                     type="checkbox"
                     name="skillIds"

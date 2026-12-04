@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
 import { SearchSelect, type SearchOption } from "@/components/SearchSelect";
 import { officeYmd } from "@/lib/dates";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 export function FundForm({
   managers,
@@ -31,7 +32,7 @@ export function FundForm({
       return;
     }
     if (submit) fd.set("submit", "true");
-    const res = await fetch("/api/funds", { method: "POST", body: fd });
+    const res = await postFormWithBigFiles("/api/funds", fd);
     const data = await res.json();
     setBusy(false);
     if (!res.ok) {
@@ -105,7 +106,7 @@ export function FundForm({
       <Card className={step === 3 ? "" : "hidden"}>
         <h2 className="font-serif text-xl text-navy">3. Файл и отправка</h2>
         <div className="mt-4">
-          <Field label="Вложения" hint="Счёт, договор, расчёт — PDF, Word, Excel, фото">
+          <Field label="Вложения" hint="Счёт, договор, расчёт — PDF, Word, Excel, фото, до 5 ГБ">
             <Input name="files" type="file" multiple />
           </Field>
         </div>

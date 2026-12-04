@@ -249,7 +249,7 @@ export function MeetForm({
             { id: "participants_and_managers", label: "Участники и руководство", hint: "Плюс руководители и админы" },
             { id: "custom", label: "Только выбранные люди", hint: "Создатель и отмеченные ниже" },
           ].map((o) => (
-            <label key={o.id} className="flex items-start gap-2 rounded-xl border border-line bg-white px-3 py-2">
+            <label key={o.id} className="flex items-start gap-2 rounded-xl border border-line bg-card px-3 py-2">
               <input type="radio" name="vis" checked={visibility === o.id} onChange={() => setVisibility(o.id)} className="mt-1" />
               <span>
                 <span className="font-semibold text-navy">{o.label}</span>

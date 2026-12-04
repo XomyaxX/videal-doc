@@ -120,7 +120,7 @@ export function LoginForm({
             <button
               key={a.userId}
               onClick={() => switchTo(a.userId)}
-              className="w-full rounded-xl border border-line bg-white px-4 py-3 text-left hover:border-gold"
+              className="w-full rounded-xl border border-line bg-card px-4 py-3 text-left hover:border-gold"
             >
               <span className="block font-semibold text-navy">{a.fullName}</span>
               <span className="text-sm text-muted">
@@ -151,6 +151,11 @@ export function LoginForm({
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Входим…" : "Войти"}
           </Button>
+          <p className="text-center text-sm">
+            <a href="/forgot-password" className="text-navy underline decoration-gold/60 underline-offset-2 hover:text-gold">
+              Забыли пароль?
+            </a>
+          </p>
           {accounts.length > 0 ? (
             <Button type="button" variant="ghost" className="w-full" onClick={() => setShowForm(false)}>
               К сохранённым учёткам

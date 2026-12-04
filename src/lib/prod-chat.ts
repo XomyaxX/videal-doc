@@ -1,3 +1,4 @@
+import { asSize } from "./file-size";
 import { createHash, randomUUID } from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
@@ -243,7 +244,7 @@ export async function postTaskChatMessage(opts: {
 
 export function serializeProdChatFile(
   taskId: string,
-  f: { id: string; originalName: string; mimeType: string; size: number; uncPath: string; previewFileId?: string },
+  f: { id: string; originalName: string; mimeType: string; size: number | bigint; uncPath: string; previewFileId?: string },
 ) {
   const preview = f.previewFileId ? "model3d" : previewMode(f);
   const fileUrl = `/api/prod/tasks/${taskId}/chat/file/${f.id}`;
@@ -251,7 +252,7 @@ export function serializeProdChatFile(
     id: f.id,
     originalName: f.originalName,
     mimeType: f.mimeType,
-    size: f.size,
+    size: asSize(f.size),
     uncPath: f.uncPath,
     preview,
     fileUrl,

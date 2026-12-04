@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { fmtDateTime, officeYmd } from "@/lib/dates";
 import { fullName } from "@/lib/names";
 import { USER_SAFE_SELECT } from "@/lib/user-public";
-import { parseRemoteLogFilters, remoteLogWhere, REMOTE_ACTION_LABEL, REMOTE_LOG_LIMIT } from "@/lib/remote-log";
+import { parseRemoteLogFilters, remoteLogWhere, REMOTE_ACTION_LABEL, REMOTE_FILTER_LABEL, REMOTE_LOG_LIMIT } from "@/lib/remote-log";
 
 function cell(s: string) {
   return s.replace(/\t/g, " ").replace(/\r?\n/g, " ").trim();
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     take: REMOTE_LOG_LIMIT,
   });
   const who = userId && rows[0]?.user ? fullName(rows[0].user) : userId ? "выбранный сотрудник" : "все";
-  const act = action ? REMOTE_ACTION_LABEL[action] || action : "все";
+  const act = action ? REMOTE_FILTER_LABEL[action] || REMOTE_ACTION_LABEL[action] || action : "все";
   const lines = [
     "Журнал дистанционных ООО «Видеаль Медиа»",
     `Выгрузка: ${fmtDateTime(new Date())}`,

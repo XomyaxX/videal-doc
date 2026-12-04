@@ -27,6 +27,12 @@ const s = StyleSheet.create({
   th: { backgroundColor: navy, color: "#fff", fontWeight: "bold", fontSize: 9, padding: 6 },
   td: { fontSize: 9, padding: 6 },
   alt: { backgroundColor: "#F4F7FB" },
+  // Уборка: каждый день — отдельный блок (отступ, жирный разделитель, дата рядом с парой).
+  group: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1.4, borderBottomColor: navy, paddingVertical: 7, paddingHorizontal: 0 },
+  groupAlt: { backgroundColor: "#E6EDF7" },
+  groupDate: { fontSize: 11, fontWeight: "bold", color: navy, padding: 6, paddingLeft: 8 },
+  groupName: { fontSize: 11, color: "#111", paddingVertical: 3, paddingHorizontal: 6 },
+  groupMark: { width: 4, alignSelf: "stretch", backgroundColor: navy },
 });
 
 export type DutyPdfData = {
@@ -34,7 +40,7 @@ export type DutyPdfData = {
   hint: string;
   periodTitle?: string;
   nameTitle?: string;
-  rows: { n: number; period: string; name: string }[];
+  rows: { n: number; period: string; name: string; names?: string[] }[];
 };
 
 export function DutyDocument({ data }: { data: DutyPdfData }) {
@@ -46,20 +52,36 @@ export function DutyDocument({ data }: { data: DutyPdfData }) {
         <Text style={s.title}>{data.title}</Text>
         <Text style={s.sub}>{data.hint}</Text>
         <View style={s.table}>
-          <View style={s.tr}>
+          <View style={s.tr} fixed>
             <Text style={[s.th, { width: 36 }]}>№</Text>
             <Text style={[s.th, { width: 180 }]}>{periodTitle}</Text>
             <Text style={[s.th, { width: 320 }]}>{nameTitle}</Text>
             <Text style={[s.th, { flexGrow: 1 }]}>Отметка / подпись</Text>
           </View>
-          {data.rows.map((r, i) => (
-            <View key={r.n} style={[s.tr, i % 2 === 0 ? s.alt : {}]} wrap={false}>
-              <Text style={[s.td, { width: 36 }]}>{r.n}</Text>
-              <Text style={[s.td, { width: 180 }]}>{r.period}</Text>
-              <Text style={[s.td, { width: 320 }]}>{r.name}</Text>
-              <Text style={[s.td, { flexGrow: 1 }]}> </Text>
-            </View>
-          ))}
+          {data.rows.map((r, i) =>
+            r.names ? (
+              <View key={r.n} style={[s.group, i % 2 === 0 ? s.groupAlt : {}]} wrap={false}>
+                <View style={s.groupMark} />
+                <Text style={[s.groupDate, { width: 36 - 4 }]}>{r.n}</Text>
+                <Text style={[s.groupDate, { width: 176 }]}>{r.period}</Text>
+                <View style={{ width: 320 }}>
+                  {(r.names.length ? r.names : ["—"]).map((nm, k) => (
+                    <Text key={k} style={s.groupName}>
+                      {nm}
+                    </Text>
+                  ))}
+                </View>
+                <Text style={[s.td, { flexGrow: 1 }]}> </Text>
+              </View>
+            ) : (
+              <View key={r.n} style={[s.tr, i % 2 === 0 ? s.alt : {}]} wrap={false}>
+                <Text style={[s.td, { width: 36 }]}>{r.n}</Text>
+                <Text style={[s.td, { width: 180 }]}>{r.period}</Text>
+                <Text style={[s.td, { width: 320 }]}>{r.name}</Text>
+                <Text style={[s.td, { flexGrow: 1 }]}> </Text>
+              </View>
+            ),
+          )}
         </View>
       </Page>
     </Document>

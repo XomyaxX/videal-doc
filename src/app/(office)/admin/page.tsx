@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin/catalogs", label: "Отделы и должности", text: "Справочники", perm: "catalogs.manage" as const },
   { href: "/admin/templates", label: "Финансовые шаблоны", text: "АО-1 и заготовки других бланков", perm: "admin.settings" as const },
   { href: "/admin/settings", label: "Настройки", text: "Файлы, сессии, почта, фон экрана на входе", perm: "admin.settings" as const },
+  { href: "/admin/holidays", label: "Праздники", text: "Производственный календарь и поздравления", perm: "calendar.holidays" as const },
   { href: "/admin/backup", label: "Резервные копии", text: "Снимок базы на сервер", perm: "admin.backup" as const },
   { href: "/admin/audit", label: "Журнал", text: "Кто что менял", perm: "admin.audit" as const },
   { href: "/admin/remote-log", label: "Журнал дистанционных", text: "Входы и файлы сотрудников вне офиса", perm: "admin.audit" as const },

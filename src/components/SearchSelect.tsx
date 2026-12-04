@@ -55,7 +55,7 @@ export function SearchSelect({
         value={query}
         placeholder={placeholder}
         className={cn(
-          "w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[15px] outline-none focus:border-gold",
+          "w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[15px] outline-none focus:border-gold",
         )}
         onFocus={(e) => {
           setOpen(true);
@@ -74,7 +74,7 @@ export function SearchSelect({
         }}
       />
       {open ? (
-        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-line bg-white shadow-[var(--shadow)]">
+        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-line bg-card shadow-[var(--shadow)]">
           {filtered.length === 0 ? (
             <div className="px-3 py-2 text-sm text-muted">{empty}</div>
           ) : (

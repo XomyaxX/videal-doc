@@ -1,9 +1,8 @@
-import { mkdir, readFile, rm, writeFile } from "fs/promises";
-import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { assemblePartFiles, assertInside, fileRoot, pruneTmpUploads, saveUpload, saveUploadFromPath } from "@/lib/files";
+import { saveUpload } from "@/lib/files";
+import { adoptUpload, CRM_INMEM_MAX_BYTES, crmMaxUploadBytes, finishUpload, readStoredFileSmall, receiveChunk, uploadErrorStatus, type AssembledUpload } from "@/lib/big-upload";
 import { requireMeetAccess } from "@/lib/meet";
 import { needsGlbPreview, storeGlbPreview } from "@/lib/glb-convert";
 
@@ -15,63 +14,40 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!meet) return NextResponse.json({ error: "Нет совещания" }, { status: 404 });
   if (meet.authorId !== session.user.id) return NextResponse.json({ error: "Файлы добавляет ведущий" }, { status: 403 });
   const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
-  const maxBytes = Math.max(settings?.maxUploadMb || 32, 512) * 1024 * 1024;
+  const maxBytes = Math.max(settings?.maxUploadMb || 32, 512) * 1024 * 1024; // одним POST — как раньше
+  const bigMax = crmMaxUploadBytes(settings, 512); // кусками — CRM_MAX_UPLOAD_MB (5 ГБ)
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Нет файла" }, { status: 400 });
   const originalName = String(form.get("name") || file.name || "file.pdf").slice(0, 200);
   const chunkTotal = Math.max(1, Number(form.get("chunkTotal") || 1) || 1);
   const chunkIndex = Number(form.get("chunkIndex") || 0);
-  const uploadId = String(form.get("uploadId") || "").replace(/[^a-zA-Z0-9_-]/g, "");
   try {
-    let buffer = Buffer.from(await file.arrayBuffer());
     if (chunkTotal > 1) {
-      if (!uploadId) return NextResponse.json({ error: "Нет uploadId" }, { status: 400 });
-      if (chunkIndex < 0 || chunkIndex >= chunkTotal || chunkTotal > 200) {
-        return NextResponse.json({ error: "Неверный кусок" }, { status: 400 });
-      }
-      void pruneTmpUploads("tmp-meet");
-      const dir = assertInside(fileRoot(), path.join(fileRoot(), "tmp-meet", uploadId));
-      await mkdir(dir, { recursive: true });
-      const part = assertInside(dir, path.join(dir, `${String(chunkIndex).padStart(5, "0")}.part`));
-      await writeFile(/* turbopackIgnore: true */ part, buffer);
-      if (chunkIndex < chunkTotal - 1) {
-        return NextResponse.json({ ok: true, chunk: chunkIndex });
-      }
-      let assembled: { path: string; size: number };
+      // До 5 ГБ кусками ≤ 16 МБ: поток в FILE_ROOT/tmp-meet (/srv), без сборки из .part и без копии (big-upload).
+      let u: AssembledUpload | null = null;
       try {
-        assembled = await assemblePartFiles(dir, chunkTotal, maxBytes);
-      } catch (e) {
-        await rm(/* turbopackIgnore: true */ dir, { recursive: true, force: true });
-        return NextResponse.json({ error: e instanceof Error ? e.message : "Файл слишком большой" }, { status: 400 });
-      }
-      try {
-        const saved = await saveUploadFromPath({
-          srcPath: assembled.path,
-          size: assembled.size,
-          originalName,
-          declaredMime: file.type || "application/pdf",
-          userId: session.user.id,
-          maxBytes,
-        });
+        u = await receiveChunk({ userId: session.user.id, form, maxBytes: bigMax, subdir: "tmp-meet", chunkField: "file" });
+        if (!u) return NextResponse.json({ ok: true, chunk: chunkIndex });
+        const saved = await adoptUpload({ ...u, type: u.type || file.type || "application/pdf" }, { originalName, userId: session.user.id });
         await prisma.meetingFile.create({ data: { meetingId: id, fileId: saved.id, previewFileId: "" } });
-        if (needsGlbPreview(originalName)) {
-          const full = await readFile(/* turbopackIgnore: true */ assembled.path);
-          const previewFileId = await storeGlbPreview({
-            buffer: full,
-            originalName,
-            userId: session.user.id,
-            maxBytes,
-          });
+        if (needsGlbPreview(originalName) && u.size <= CRM_INMEM_MAX_BYTES) {
+          const small = await readStoredFileSmall(saved.id);
+          const previewFileId = small
+            ? await storeGlbPreview({ buffer: small.buffer, originalName, userId: session.user.id, maxBytes })
+            : "";
           if (previewFileId) {
             await prisma.meetingFile.updateMany({ where: { meetingId: id, fileId: saved.id }, data: { previewFileId } });
           }
         }
-        return NextResponse.json({ id: saved.id, name: saved.originalName, mime: saved.mimeType, size: saved.size });
+        return NextResponse.json({ id: saved.id, name: saved.originalName, mime: saved.mimeType, size: u.size });
+      } catch (e) {
+        return NextResponse.json({ error: e instanceof Error ? e.message : "Ошибка" }, { status: uploadErrorStatus(e) });
       } finally {
-        await rm(/* turbopackIgnore: true */ dir, { recursive: true, force: true });
+        await finishUpload(u);
       }
     }
+    const buffer = Buffer.from(await file.arrayBuffer());
     const saved = await saveUpload({
       buffer,
       originalName,

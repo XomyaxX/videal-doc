@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 type Person = {
   id: string;
@@ -68,7 +69,7 @@ export function SendForm({
       setBusy(false);
       return;
     }
-    const res = await fetch("/api/documents", { method: "POST", body: form });
+    const res = await postFormWithBigFiles("/api/documents", form);
     const data = await res.json();
     setBusy(false);
     if (!res.ok) {
@@ -90,7 +91,7 @@ export function SendForm({
           <Field label="Комментарий для сотрудников">
             <Textarea name="comment" placeholder="Прочитайте и поставьте галочку до пятницы" />
           </Field>
-          <Field label="Файл" hint="PDF, Word, Excel или картинка">
+          <Field label="Файл" hint="PDF, Word, Excel или картинка — до 5 ГБ">
             <Input name="file" type="file" required />
           </Field>
         </div>
@@ -110,7 +111,7 @@ export function SendForm({
               key={id}
               type="button"
               onClick={() => setMode(id)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold ${mode === id ? "bg-navy !text-white" : "bg-white border border-line text-navy"}`}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold ${mode === id ? "bg-navy !text-white" : "bg-card border border-line text-navy"}`}
             >
               {label}
             </button>
@@ -128,7 +129,7 @@ export function SendForm({
           </Field>
         ) : null}
         {mode === "list" ? (
-          <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-line bg-white p-2">
+          <div className="mt-3 max-h-64 overflow-auto rounded-xl border border-line bg-card p-2">
             {people.map((p) => {
               const name = `${p.lastName} ${p.firstName} ${p.middleName}`.trim();
               const on = selected.includes(p.id);
@@ -168,7 +169,7 @@ export function SendForm({
             </label>
           ))}
           {action === "approve" ? (
-            <div className="rounded-xl border border-line bg-white p-3">
+            <div className="rounded-xl border border-line bg-card p-3">
               <p className="mb-2 text-sm font-semibold text-navy">Кто согласовывает</p>
               <div className="max-h-48 overflow-auto">
                 {people.map((p) => {

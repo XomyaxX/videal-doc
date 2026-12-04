@@ -1,4 +1,7 @@
 import { PrismaClient } from "@prisma/client";
+import { installBigIntJson } from "./file-size";
+
+installBigIntJson();
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 

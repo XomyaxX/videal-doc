@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { nextNumber } from "@/lib/sequence";
-import { saveUpload } from "@/lib/files";
+import { crmMaxUploadBytes, formFileEntry, saveFormFile } from "@/lib/big-upload";
 import { audit } from "@/lib/audit";
 import { registryDir } from "@/lib/registry";
 import { officeYmd } from "@/lib/dates";
@@ -26,17 +26,10 @@ export async function POST(req: NextRequest) {
   }
 
   let fileId = "";
-  const file = form.get("file");
-  if (file instanceof File && file.size > 0) {
+  const file = formFileEntry(form, "file");
+  if (file) {
     const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
-    const maxBytes = (settings?.maxUploadMb || 32) * 1024 * 1024;
-    const saved = await saveUpload({
-      buffer: Buffer.from(await file.arrayBuffer()),
-      originalName: file.name,
-      declaredMime: file.type,
-      userId: session.user.id,
-      maxBytes,
-    });
+    const saved = await saveFormFile(file, { userId: session.user.id, maxBytes: crmMaxUploadBytes(settings) });
     fileId = saved.id;
   }
 

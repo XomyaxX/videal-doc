@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --navy: #16324f;
   --navy-2: #1e4468;
@@ -35,6 +37,90 @@
   --st-na: #b8aea0;
   --st-na-bg: #ece7de;
   --st-empty: #ddd6c8;
+  /* семантика, добавлено для тем */
+  --navy-fg: var(--navy);
+  --gold-fg: var(--gold);
+  --ok-fg: var(--ok);
+  --wait-fg: var(--wait);
+  --warn-fg: var(--warn);
+  --bad-fg: var(--bad);
+  --gold-bg: #fff8ec;
+  --chat-bg: #efeae0;
+  --chat-mine: #efe6d4;
+  --draft-bg: #ece7de;
+  --draft-fg: #5c564e;
+  --stage-bg: #ece6da;
+  --ghost-stripe: #f7f1e6;
+  --grid-line: rgba(22, 50, 79, 0.035);
+  color-scheme: light;
+}
+
+/* ===== Тёмная тема: класс .dark на <html> (ставится инлайн-скриптом до отрисовки) =====
+   Правило: фон-роль (--navy/--gold/--bad/--ok как ЗАЛИВКА под белым текстом) остаётся
+   насыщенно-тёмной; текст-роль получает отдельные светлые *-fg токены. */
+html.dark {
+  --navy: #1a3a5a;
+  --navy-2: #24507a;
+  --navy-fg: #a8c7e8;
+  --ink: #ebe5dc;
+  --muted: #a99f92;
+  --paper: #13110f;
+  --paper-2: #2a251f;
+  --card: #1d1a16;
+  --gold: #a57c3b;
+  --gold-2: #d8b67e;
+  --gold-fg: #d8b67e;
+  --ok: #2e7d4f;
+  --ok-fg: #7fd3a0;
+  --ok-bg: #16301f;
+  --wait: #9a6700;
+  --wait-fg: #f0c766;
+  --wait-bg: #33280f;
+  --warn: #b54708;
+  --warn-fg: #ffa36b;
+  --warn-bg: #3a2010;
+  --bad: #b42318;
+  --bad-fg: #ff8f84;
+  --bad-bg: #3b1714;
+  --line: #3b352d;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --st-todo: #ff7a8f;
+  --st-todo-bg: #3a1720;
+  --st-wip: #d8b67e;
+  --st-wip-bg: #33291a;
+  --st-done: #8fb9e0;
+  --st-done-bg: #182838;
+  --st-revise: #f0925c;
+  --st-revise-bg: #3a2216;
+  --st-approved: #6fcf97;
+  --st-approved-bg: #15301f;
+  --st-blocked: #a7b6d0;
+  --st-blocked-bg: #232a36;
+  --st-na: #9a9083;
+  --st-na-bg: #2a261f;
+  --st-empty: #3b352d;
+  --gold-bg: #2a2216;
+  --chat-bg: #171512;
+  --chat-mine: #2e2618;
+  --draft-bg: #2a261f;
+  --draft-fg: #c9c0b3;
+  --stage-bg: #2a251f;
+  --ghost-stripe: #24201b;
+  --grid-line: rgba(255, 255, 255, 0.025);
+  color-scheme: dark;
+}
+
+/* Текстовые роли в тёмной теме. :where() держит специфичность = одной утилите,
+   поэтому hover:text-white и !text-white продолжают побеждать. */
+@layer utilities {
+  :where(html.dark) .text-navy, :where(html.dark) .hover\:text-navy:hover { color: var(--navy-fg); }
+  :where(html.dark) .text-gold, :where(html.dark) .hover\:text-gold:hover { color: var(--gold-fg); }
+  :where(html.dark) .text-ok { color: var(--ok-fg); }
+  :where(html.dark) .text-wait { color: var(--wait-fg); }
+  :where(html.dark) .text-warn { color: var(--warn-fg); }
+  :where(html.dark) .text-bad, :where(html.dark) .hover\:text-bad:hover { color: var(--bad-fg); }
+  :where(html.dark) .decoration-gold, :where(html.dark) .hover\:decoration-gold:hover { text-decoration-color: var(--gold-fg); }
+  :where(html.dark) ::placeholder { color: #8a8175; }
 }
 
 @theme inline {
@@ -78,8 +164,8 @@
 .paper-grid {
   background-color: var(--paper);
   background-image:
-    linear-gradient(rgba(22, 50, 79, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(22, 50, 79, 0.035) 1px, transparent 1px);
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
@@ -99,11 +185,11 @@
   white-space: nowrap;
 }
 
-.pill-ok { background: var(--ok-bg); color: var(--ok); }
-.pill-wait { background: var(--wait-bg); color: var(--wait); }
-.pill-warn { background: var(--warn-bg); color: var(--warn); }
-.pill-bad { background: var(--bad-bg); color: var(--bad); }
-.pill-draft { background: #ece7de; color: #5c564e; }
+.pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+.pill-wait { background: var(--wait-bg); color: var(--wait-fg); }
+.pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.pill-bad { background: var(--bad-bg); color: var(--bad-fg); }
+.pill-draft { background: var(--draft-bg); color: var(--draft-fg); }
 .pill-st-todo { background: var(--st-todo-bg); color: var(--st-todo); }
 .pill-st-wip { background: var(--st-wip-bg); color: var(--st-wip); }
 .pill-st-done { background: var(--st-done-bg); color: var(--st-done); }
@@ -114,13 +200,13 @@
 
 .dropzone {
   border: 2px dashed var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 18px;
   transition: border-color 0.15s, background 0.15s;
 }
 .dropzone.active {
   border-color: var(--gold);
-  background: #fff8ec;
+  background: var(--gold-bg);
 }
 
 /* Разбивка серии */
@@ -143,7 +229,7 @@
   place-items: center;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--navy);
+  color: var(--navy-fg);
   font-size: 15px;
 }
 
@@ -207,7 +293,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 16px;
   padding: 12px 12px 14px;
   box-shadow: var(--shadow);
@@ -235,7 +321,7 @@
 }
 .bd-shot.is-ghost {
   border-style: dashed;
-  background: repeating-linear-gradient(-45deg, #fff, #fff 8px, #f7f1e6 8px, #f7f1e6 16px);
+  background: repeating-linear-gradient(-45deg, var(--card), var(--card) 8px, var(--ghost-stripe) 8px, var(--ghost-stripe) 16px);
   box-shadow: none;
   color: var(--muted);
 }
@@ -300,7 +386,7 @@ li.bd-drop-over {
   height: 7px;
   border-radius: 99px;
   overflow: hidden;
-  background: #ece6da;
+  background: var(--stage-bg);
   gap: 2px;
 }
 .bd-stage > i {
@@ -333,4 +419,52 @@ li.bd-drop-over {
     animation: none;
     transition: none;
   }
+}
+
+/* UI prefs: плотность и анимации (vd-ui-density / vd-motion) */
+html.density-compact .vd-main { padding-top: 0.75rem; padding-bottom: 5rem; }
+@media (min-width: 768px) { html.density-compact .vd-main { padding-top: 1rem; padding-bottom: 1rem; } }
+html.density-compact .vd-page-header { margin-bottom: 0.75rem; }
+html.density-compact .vd-page-header h1 { font-size: 1.5rem; }
+html.density-compact .vd-card { padding: 0.75rem 1rem; }
+html.density-compact .vd-sidenav a { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+html.motion-reduce *, html.motion-reduce *::before, html.motion-reduce *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ===== Сворачиваемая левая панель (десктоп). Класс vd-sb-collapsed на <html> — инлайн-скрипт темы, ключ vd-sidebar ===== */
+.vd-aside { transition: width 200ms ease; }
+.vd-aside .vd-nav-item { overflow: hidden; white-space: nowrap; }
+.vd-aside :is(a, button):focus-visible { outline: 2px solid var(--gold-2); outline-offset: -2px; }
+.vd-sb-toggle { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; color: rgb(255 255 255 / 0.75); }
+.vd-sb-toggle:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+.vd-sb-toggle .vd-when-collapsed { display: none; }
+.vd-sb-tip { display: none; }
+@media (min-width: 768px) {
+  html.vd-sb-collapsed .vd-aside { width: 64px; }
+  html.vd-sb-collapsed .vd-aside .vd-label {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  html.vd-sb-collapsed .vd-aside .vd-brand { display: none; }
+  html.vd-sb-collapsed .vd-aside .vd-head { padding-left: 0; padding-right: 0; justify-content: center; }
+  html.vd-sb-collapsed .vd-aside .vd-nav { padding-left: 8px; padding-right: 8px; scrollbar-width: none; }
+  html.vd-sb-collapsed .vd-aside .vd-foot { padding-left: 8px; padding-right: 8px; }
+  html.vd-sb-collapsed .vd-aside .vd-nav-item { position: relative; justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
+  html.vd-sb-collapsed .vd-aside .vd-sec-label { height: 1px; margin: 4px 10px 6px; padding: 0; overflow: hidden; color: transparent; background: rgb(255 255 255 / 0.14); }
+  html.vd-sb-collapsed .vd-aside .vd-badge { position: absolute; top: 2px; right: 4px; margin: 0; padding: 0 4px; min-width: 16px; font-size: 10px; line-height: 16px; text-align: center; }
+  html.vd-sb-collapsed .vd-aside .vd-acct-btn { justify-content: center; padding-left: 0; padding-right: 0; gap: 0; }
+  html.vd-sb-collapsed .vd-aside .vd-acct-menu { left: 0; right: auto; width: 16rem; }
+  html.vd-sb-collapsed .vd-sb-toggle .vd-when-collapsed { display: inline; }
+  html.vd-sb-collapsed .vd-sb-toggle .vd-when-expanded { display: none; }
+  html.vd-sb-collapsed .vd-sb-tip {
+    display: block; position: fixed; left: 72px; z-index: 60; transform: translateY(-50%); pointer-events: none;
+    max-width: 260px; padding: 6px 10px; border-radius: 8px; font-size: 13px; line-height: 18px; white-space: nowrap;
+    background: #0b1b2e; color: #fff; border: 1px solid rgb(255 255 255 / 0.18); box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vd-aside { transition: none; }
 }

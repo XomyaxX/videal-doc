@@ -1,0 +1,25 @@
+{
+  "_comment": "Ответы владельца 02.12.2026 22:35 (Омск), дословно: «Александр — Кромский»; «Михаил — Баженов»; «Кирилла добавим позже, как Дениса»; «у каждой режиссёра весь объём команды»; «режиссёры свой факт не вносят, считаем по факту команды». Пул shared (весь объём команды каждой режиссёру), directorFactEnabled=false. Слоты ПР: Кромский и Баженов с 2026-12-01 (userId сверены с БД: ФИО и active). Кирилл и Денис — ожидаемые слоты (пустые; доля с даты назначения, когда человека добавят). Режим assigned/links не нужен. Применять roles-config.sh (dry-run, затем I_HAVE_OWNER_YES=да --apply). На прод — только по отдельному «да».",
+  "dept": "maksarg",
+  "settings": {
+    "directorMode": "shared",
+    "directorPool": "shared",
+    "directorFactEnabled": false,
+    "nameMap": {
+      "alexander": {
+        "userId": "cmucbj8do0001125flj56qnuz",
+        "startsOn": "2026-12-01",
+        "expectFullName": "Кромский Александр Валерьевич",
+        "expectActive": true
+      },
+      "mikhail": {
+        "userId": "cmw8yr6ak0001121oum4hn07w",
+        "startsOn": "2026-12-01",
+        "expectFullName": "Баженов Михаил Михайлович",
+        "expectActive": true
+      },
+      "kirill": {},
+      "denis": {}
+    }
+  }
+}

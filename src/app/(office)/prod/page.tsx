@@ -1,9 +1,11 @@
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Card, PageHeader, Pill, Empty, Button } from "@/components/ui";
 import { STAGE_LABEL, STATUS_LABEL, STATUS_PILL, canLeadProd } from "@/lib/prod";
-import { taskListWhere, taskTitle } from "@/lib/prod-server";
+import { prodTaskWhere, taskTitle } from "@/lib/prod-server";
+import { pipeLiveStatus } from "@/lib/pipe-board";
 import { fmtDate } from "@/lib/dates";
 import { pairNames } from "@/lib/names";
 import { QuickTask } from "./QuickTask";
@@ -15,10 +17,17 @@ import { jobListWhere, jobProgress } from "@/lib/jobs";
 import { serializeTask } from "@/lib/chat-widgets";
 import { PeerDone } from "./PeerDone";
 
-export default async function MyProdPage() {
+export default async function MyProdPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const user = await requirePermission("prod.view");
+  const sp = await searchParams;
+  const assignedView = sp?.view === "assigned";
+  const assignedWhere: Prisma.TaskWhereInput = {
+    assignedById: user.id,
+    deletedAt: null,
+    OR: [{ kind: { not: "pipe" } }, { kind: "pipe", pipeProject: { completedAt: null } }],
+  };
   const tasks = await prisma.task.findMany({
-    where: taskListWhere(user, "mine"),
+    where: assignedView ? assignedWhere : prodTaskWhere(user, "mine"),
     include: {
       assignee: true,
       helper: true,
@@ -26,9 +35,12 @@ export default async function MyProdPage() {
       scene: { include: { episode: { include: { show: { select: { pipelineKind: true } } } } } },
       asset: { include: { episode: { include: { show: { select: { pipelineKind: true } } } } } },
       episode: { include: { show: { select: { pipelineKind: true } } } },
+      pipeProject: { select: { name: true } },
+      pipeChapter: { select: { name: true } },
+      crew: { select: { userId: true } },
     },
     orderBy: [{ dueAt: "asc" }, { updatedAt: "desc" }],
-    take: 80,
+    take: 200,
   });
   const groups: Record<string, typeof tasks> = {
     revise: [],
@@ -38,7 +50,8 @@ export default async function MyProdPage() {
     done: [],
   };
   for (const t of tasks) {
-    (groups[t.status] || (groups.todo = groups.todo || [])).push(t);
+    const st = t.kind === "pipe" ? pipeLiveStatus(t.status) : t.status;
+    (groups[st] || (groups.todo = groups.todo || [])).push(t);
   }
   const order = ["revise", "blocked", "wip", "todo", "done"];
   const lead = canLeadProd(user);
@@ -160,7 +173,23 @@ export default async function MyProdPage() {
           />
         </Card>
       ) : null}
-      {tasks.length === 0 ? (
+      <div className="mb-4 inline-flex rounded-lg border border-line p-1 text-sm">
+        <Link
+          href="/prod"
+          className={`rounded-md px-3 py-1 ${!assignedView ? "bg-navy text-white" : "text-navy"}`}
+        >
+          На мне
+        </Link>
+        <Link
+          href="/prod?view=assigned"
+          className={`rounded-md px-3 py-1 ${assignedView ? "bg-navy text-white" : "text-navy"}`}
+        >
+          Выданные мной
+        </Link>
+      </div>
+      {tasks.length === 0 && assignedView ? (
+        <Empty title="Вы ещё никому не ставили задач" />
+      ) : tasks.length === 0 ? (
         <Empty
           title="В производстве пока пусто"
           text={lead ? "Соберите сцены на пайплайне — этапы заведутся пачкой — или создайте одну задачу." : "Когда руководитель назначит шот — он появится здесь и в календаре."}
@@ -183,7 +212,13 @@ export default async function MyProdPage() {
                               {pipelineKindLabel(taskPipelineKind(t))}
                             </Pill>
                           ) : null}
-                          <Pill tone={STATUS_PILL[t.status]}>{STAGE_LABEL[t.stage]}</Pill>
+                          {t.kind === "pipe" ? (
+                            <Pill tone={STATUS_PILL[pipeLiveStatus(t.status)]}>
+                              {[t.pipeProject?.name, t.pipeChapter?.name].filter(Boolean).join(" · ") || "Пайплайн"}
+                            </Pill>
+                          ) : (
+                            <Pill tone={STATUS_PILL[t.status]}>{STAGE_LABEL[t.stage]}</Pill>
+                          )}
                           <span className="font-semibold">{taskTitle(t)}</span>
                         </div>
                         {t.brief ? <p className="mt-2 line-clamp-2 text-sm text-navy">{t.brief}</p> : null}
@@ -195,7 +230,9 @@ export default async function MyProdPage() {
                             : "срок ещё не проставлен"}
                         </p>
                       </Link>
-                      {t.assigneeId === user.id || t.helperId === user.id ? <QuickTask id={t.id} status={t.status} /> : null}
+                      {t.assigneeId === user.id || t.helperId === user.id || t.crew.some((c) => c.userId === user.id) ? (
+                        <QuickTask id={t.id} status={t.kind === "pipe" ? pipeLiveStatus(t.status) : t.status} />
+                      ) : null}
                     </Card>
                   ))}
                 </div>

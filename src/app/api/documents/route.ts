@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { userCan } from "@/lib/types";
 import { prisma } from "@/lib/prisma";
-import { saveUpload } from "@/lib/files";
+import { crmMaxUploadBytes, formFileEntry, mailAttachmentFor, saveFormFile, uploadErrorStatus } from "@/lib/big-upload";
 import { nextNumber } from "@/lib/sequence";
 import { notifyMany } from "@/lib/notify";
 import { documentUrgency } from "@/lib/notify-urgency";
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   if (!userCan(session.user, "docs.send")) return NextResponse.json({ error: "Нет права рассылать" }, { status: 403 });
 
   const settings = await prisma.appSettings.findUnique({ where: { id: "default" } });
-  const maxBytes = (settings?.maxUploadMb || 32) * 1024 * 1024;
+  const maxBytes = crmMaxUploadBytes(settings);
   const form = await req.formData();
   const title = String(form.get("title") || "").trim();
   const comment = String(form.get("comment") || "").trim();
@@ -30,13 +30,13 @@ export async function POST(req: NextRequest) {
   const all = form.get("all") === "on" || form.get("all") === "true";
   const departmentId = String(form.get("departmentId") || "");
   const recipientIds = form.getAll("recipientIds").map(String).filter(Boolean);
-  const file = form.get("file");
+  const file = formFileEntry(form, "file");
 
   if (!title) return NextResponse.json({ error: "Укажите название" }, { status: 400 });
   if (!requireAck && !requireSignedReturn && !requireApproval) {
     return NextResponse.json({ error: "Выберите: ознакомиться, вернуть подписанным и/или согласовать" }, { status: 400 });
   }
-  if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "Приложите файл" }, { status: 400 });
+  if (!file) return NextResponse.json({ error: "Приложите файл" }, { status: 400 });
 
   let users = await prisma.user.findMany({
     where: { deletedAt: null, status: "active" },
@@ -62,18 +62,11 @@ export async function POST(req: NextRequest) {
   if (ids.length === 0) return NextResponse.json({ error: "Выберите получателей" }, { status: 400 });
   const approverSet = new Set(requireApproval ? approverIds : []);
 
-  const buffer = Buffer.from(await file.arrayBuffer());
   let saved;
   try {
-    saved = await saveUpload({
-      buffer,
-      originalName: file.name,
-      declaredMime: file.type,
-      userId: session.user.id,
-      maxBytes,
-    });
+    saved = await saveFormFile(file, { userId: session.user.id, maxBytes });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Файл" }, { status: 400 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Файл" }, { status: uploadErrorStatus(e) });
   }
 
   const number = await nextNumber("doc", "ВД");
@@ -143,16 +136,15 @@ export async function POST(req: NextRequest) {
   void (async () => {
     const s = await mailSettings();
     if (s?.mailAutoSend === false) return;
-    const text = `Вам направлен документ «${title}» (${number}).\nОткройте в Видеал.Док: ${siteUrl(`/documents/${doc.id}`)}`;
+    const att = await mailAttachmentFor(saved);
+    const text = `Вам направлен документ «${title}» (${number}).\nОткройте в Видеал.Док: ${siteUrl(`/documents/${doc.id}`)}${att.note}`;
     for (const uid of ids) {
       const mailed = await sendMailToUser({
         userId: uid,
         fromUserId: session.user.id,
         subject: `Документ ${number}: ${title}`,
         text,
-        attachments: [
-          { filename: saved.originalName, content: buffer, contentType: saved.mimeType },
-        ],
+        attachments: att.attachments,
       });
       if (mailed.ok) {
         await prisma.personDocument.updateMany({

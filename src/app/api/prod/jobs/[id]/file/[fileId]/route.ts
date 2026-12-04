@@ -29,7 +29,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     if (rec.fileId) {
       const stored = await prisma.storedFile.findUnique({ where: { id: rec.fileId } });
       if (stored) {
-        buffer = await readFile(/* turbopackIgnore: true */ assertInside(fileRoot(), path.join(fileRoot(), stored.path)));
+        buffer = await readFile(/* turbopackIgnore: true */ assertInside(fileRoot(), path.join(/* turbopackIgnore: true */ fileRoot(), stored.path)));
         mime = stored.mimeType || mime;
         name = stored.originalName || name;
       } else {

@@ -28,3 +28,9 @@ export function isHrAddressee(person: {
   if (role === "admin" || role === "manager") return true;
   return pos.includes("директор") || pos.includes("художественн") || pos.includes("руководител");
 }
+
+/** Должность «Генеральный директор», не исполнительный и не просто «директор». */
+export function isGeneralDirector(person: { position?: { name: string } | null }) {
+  const n = (person.position?.name || "").toLocaleLowerCase("ru");
+  return n.includes("генеральн") && n.includes("директор");
+}

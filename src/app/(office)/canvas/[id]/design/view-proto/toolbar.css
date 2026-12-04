@@ -1,0 +1,59 @@
+.cv-tool-split {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.cv-tool-caret svg {
+  width: 12px;
+  height: 12px;
+}
+.cv-tool-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cv-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cv-draw-note {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(30, 30, 30, 0.82);
+  color: #fff;
+  font-size: 12px;
+}
+.cv-tool-menu .cv-menu-item.is-on {
+  background: var(--cv-accent-soft, #e8f4ff);
+}
+.cv-tool-menu .cv-kbd {
+  margin-left: auto;
+}
+/* длинные пункты («Фото или видео» + Ctrl+Shift+K) не переносятся и не наезжают на соседей */
+.cv-tool-menu .cv-menu-item {
+  white-space: nowrap;
+  height: auto;
+  min-height: 28px;
+}
+.cv-tool-menu svg,
+.cv-tool-check svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.cv-tool-check {
+  width: 16px;
+  display: inline-flex;
+  flex: none;
+}

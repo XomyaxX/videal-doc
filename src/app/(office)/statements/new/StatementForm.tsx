@@ -3,20 +3,30 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
-import { HR_BASIS, HR_TYPES, hrType } from "@/lib/hrdocs";
+import { HR_BASIS, HR_TYPES, RESIGN_SHORT_NOTICE_HINT, defaultLastWorkingDay, hrType, isResignShortNotice } from "@/lib/hrdocs";
 
 export function StatementForm({
   managers,
   defaultManagerId,
+  ceoId = "",
 }: {
   managers: { id: string; name: string }[];
   defaultManagerId: string;
+  ceoId?: string;
 }) {
   const router = useRouter();
   const [type, setType] = useState("time_off");
   const spec = useMemo(() => hrType(type)!, [type]);
+  const [managerId, setManagerId] = useState(defaultManagerId);
+  const [lastDay, setLastDay] = useState(defaultLastWorkingDay());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  function changeType(next: string) {
+    setType(next);
+    if (next === "resign" && ceoId) setManagerId(ceoId);
+    if (next === "resign") setLastDay(defaultLastWorkingDay());
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -50,7 +60,7 @@ export function StatementForm({
       <Card>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Тип">
-            <Select name="type" value={type} onChange={(e) => setType(e.target.value)}>
+            <Select name="type" value={type} onChange={(e) => changeType(e.target.value)}>
               {HR_TYPES.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -58,8 +68,15 @@ export function StatementForm({
               ))}
             </Select>
           </Field>
-          <Field label="Кому" hint="Конкретный руководитель">
-            <Select name="managerId" defaultValue={defaultManagerId} required>
+          <Field
+            label="Кому"
+            hint={
+              type === "resign"
+                ? "Адресат — генеральный директор, при необходимости можно выбрать другого"
+                : "Конкретный руководитель"
+            }
+          >
+            <Select name="managerId" value={managerId} onChange={(e) => setManagerId(e.target.value)} required>
               <option value="">выберите</option>
               {managers.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -88,6 +105,24 @@ export function StatementForm({
               <Input name="to" type="date" required />
             </Field>
           ) : null}
+          {f.includes("lastDay") ? (
+            <Field
+              label="Дата последнего рабочего дня"
+              hint={
+                isResignShortNotice(lastDay)
+                  ? RESIGN_SHORT_NOTICE_HINT
+                  : "По умолчанию через 14 календарных дней (ст. 80 ТК РФ), можно изменить"
+              }
+            >
+              <Input
+                name="lastDay"
+                type="date"
+                required
+                value={lastDay}
+                onChange={(e) => setLastDay(e.target.value)}
+              />
+            </Field>
+          ) : null}
           {f.includes("basis") ? (
             <Field label="Основание">
               <Select name="basis" defaultValue="overtime">
@@ -108,8 +143,10 @@ export function StatementForm({
           ) : null}
           {f.includes("reason") ? (
             <div className="md:col-span-2">
-              <Field label={type === "late" ? "Причина опоздания" : "Причина / комментарий"}>
-                <Textarea name="reason" required={type === "late"} />
+              <Field
+                label={type === "late" ? "Причина опоздания" : type === "resign" ? "Основание" : "Причина / комментарий"}
+              >
+                <Textarea name="reason" required={type === "late" || type === "resign"} />
               </Field>
             </div>
           ) : null}

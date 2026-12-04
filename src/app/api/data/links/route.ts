@@ -5,6 +5,7 @@ import { loadBlendLinks } from "@/lib/blend-links";
 import { canViewData, canWorkData, normalizeRel } from "@/lib/share-data";
 
 export const maxDuration = 120;
+const WAIT_MS = 20_000;
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -20,7 +21,13 @@ export async function GET(req: NextRequest) {
   if (!rel) return NextResponse.json({ error: "Нет файла" }, { status: 400 });
   const refresh = req.nextUrl.searchParams.get("refresh") === "1";
   try {
-    const info = await loadBlendLinks(rel, { refresh, writeSidecar: canWorkData(session.user) });
+    // Первый обход (Blender по всем вложенным .blend) может идти дольше прокси — отдаём «pending», клиент спросит ещё раз.
+    const job = loadBlendLinks(rel, { refresh, writeSidecar: canWorkData(session.user) });
+    job.catch(() => {});
+    const info = await Promise.race([job, new Promise<null>((r) => setTimeout(() => r(null), WAIT_MS))]);
+    if (!info) {
+      return NextResponse.json({ rel, scannedAt: "", pending: true, links: [], notes: [] });
+    }
     await auditRemote({
       user: session.user,
       action: "data.links.view",

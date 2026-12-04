@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "fs/promises";
+import { copyFile, mkdir, rename, rm, writeFile } from "fs/promises";
 import path from "path";
 import { prisma } from "./prisma";
 import { notify } from "./notify";
@@ -28,6 +28,7 @@ import { assertInside, fileRoot } from "./files";
 import type { SessionUser } from "./types";
 import type { Prisma } from "@prisma/client";
 import { currentEpisodeId, taskScopeKey } from "./current-episode";
+import { pipeTaskWhere } from "./pipe-server";
 
 export function clipBrief(raw: unknown, max = 8000) {
   return String(raw || "").trim().slice(0, max);
@@ -62,8 +63,10 @@ export function taskTitle(t: {
   scene?: { code: string; title: string } | null;
   asset?: { name: string } | null;
   episode?: { code: string } | null;
+  pipeProject?: { name: string } | null;
 }) {
   if (t.title?.trim()) return t.title.trim();
+  if (t.pipeProject) return t.pipeProject.name;
   if (t.shot && t.scene) return `${t.scene.code} · ${t.shot.code}`;
   if (t.asset) return t.asset.name;
   if (t.scene) return `${t.scene.code} · ${t.scene.title}`;
@@ -101,6 +104,23 @@ export function taskListWhere(
       ...mine,
       { assignee: { departmentId: { in: deptIds } } },
       { assigneeId: null, episode: { show: { pipelineKind: { in: kinds } } } },
+    ],
+  };
+}
+
+/**
+ * Единый фильтр видимости задач для Доски и «Моих задач»:
+ * (а) breakdown-задачи (kind != pipe) — как раньше через taskListWhere;
+ * (б) pipe-задачи — правила Пайплайна (pipeTaskWhere), только активные проекты.
+ */
+export function prodTaskWhere(
+  user: SessionUser,
+  scope: "mine" | "dept" | "all" = "mine",
+): Prisma.TaskWhereInput {
+  return {
+    OR: [
+      { AND: [taskListWhere(user, scope), { kind: { not: "pipe" } }] },
+      pipeTaskWhere(user, scope),
     ],
   };
 }
@@ -658,7 +678,9 @@ const ALLOWED_EXT = new Set([".mp4", ".webm", ".mov", ".png", ".jpg", ".jpeg", "
 export async function saveProdFile(opts: {
   user: SessionUser;
   taskId: string;
-  buffer: Buffer;
+  buffer?: Buffer;
+  srcPath?: string;
+  size?: number;
   originalName: string;
   mime: string;
   maxBytes: number;
@@ -682,7 +704,9 @@ export async function saveProdFile(opts: {
   } else if (!canWorkTask(opts.user, task.assigneeId, task.helperId) && !canLeadProd(opts.user, task.stage, task.assignee?.department?.name)) {
     throw new Error("Нет права прикреплять файл");
   }
-  if (opts.buffer.length > opts.maxBytes) throw new Error("Файл слишком большой");
+  const byteSize = opts.buffer ? opts.buffer.length : opts.size ?? 0;
+  if (!opts.buffer && !opts.srcPath) throw new Error("Нет файла");
+  if (byteSize > opts.maxBytes) throw new Error("Файл слишком большой (максимум 5 ГБ)");
   const ext = path.extname(opts.originalName).toLowerCase();
   const blocked = new Set([".exe", ".bat", ".cmd", ".com", ".msi", ".dll", ".sh", ".ps1", ".js", ".vbs", ".scr"]);
   if (pipe) {
@@ -691,20 +715,32 @@ export async function saveProdFile(opts: {
     throw new Error("Для отчёта нужны mp4, png, jpg или pdf — blend кладём ссылкой");
   }
   const dir = pipe
-    ? path.join(fileRoot(), "pipe", task.id)
+    ? path.join(/* turbopackIgnore: true */ fileRoot(), "pipe", task.id)
     : task.diskDir || `${shareRoot()}/Data`;
   await mkdir(dir, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 10);
   const login = opts.user.login.replace(/[^a-z0-9._-]/gi, "_");
   const base = `${stamp}_${login}_v${Date.now().toString().slice(-4)}${ext}`;
   const abs = path.join(dir, base);
-  await writeFile(abs, opts.buffer);
+  if (opts.buffer) {
+    await writeFile(abs, opts.buffer);
+  } else {
+    try {
+      await rename(opts.srcPath!, abs);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+      await copyFile(opts.srcPath!, abs);
+      await rm(opts.srcPath!, { force: true });
+    }
+  }
+  const maxOrder = await prisma.taskFile.aggregate({ where: { taskId: task.id }, _max: { sortOrder: true } });
   const rec = await prisma.taskFile.create({
     data: {
       taskId: task.id,
+      sortOrder: (maxOrder._max.sortOrder ?? -1) + 1,
       originalName: path.basename(opts.originalName).slice(0, 200),
       mimeType: opts.mime || "application/octet-stream",
-      size: opts.buffer.length,
+      size: byteSize,
       absPath: abs,
       uncPath: toUnc(abs),
       kind: opts.kind || "playblast",

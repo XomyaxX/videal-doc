@@ -43,7 +43,7 @@ export function BriefBlock({
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-white px-4 py-3">
+    <div className="rounded-2xl border border-line bg-card px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-serif text-lg text-navy">{title}</h2>
         {canEdit && !open ? (

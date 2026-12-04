@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
 import { FileDrop, type DroppedFile } from "@/components/FileDrop";
 import { REQUEST_CATEGORIES, REQUEST_UNITS } from "@/lib/requests";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 type Item = {
   name: string;
@@ -32,7 +33,7 @@ export function RequestForm() {
     for (const file of list) {
       const fd = new FormData();
       fd.set("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const res = await postFormWithBigFiles("/api/upload", fd);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Не удалось загрузить «${file.name}»`);
       out.push({ id: data.id, name: data.name || file.name, mime: data.mime });

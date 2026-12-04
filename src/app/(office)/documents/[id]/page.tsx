@@ -49,7 +49,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           </Button>
         }
       />
-      {doc.comment ? <p className="mb-4 rounded-xl bg-white px-4 py-3 text-muted">{doc.comment}</p> : null}
+      {doc.comment ? <p className="mb-4 rounded-xl bg-card px-4 py-3 text-muted">{doc.comment}</p> : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card id="doc-viewer" className="overflow-hidden p-3">

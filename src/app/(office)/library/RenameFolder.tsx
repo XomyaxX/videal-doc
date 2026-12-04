@@ -43,7 +43,7 @@ export function RenameFolder({ id, title }: { id: string; title: string }) {
         autoFocus
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="min-w-[10rem] flex-1 rounded-lg border border-line bg-white px-2 py-1 text-sm"
+        className="min-w-[10rem] flex-1 rounded-lg border border-line bg-card px-2 py-1 text-sm"
         required
       />
       <button type="submit" disabled={busy} className="text-xs font-semibold text-gold underline">

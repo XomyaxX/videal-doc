@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canHoldChatKey, lastSeenMap, openPayload, openTitle, payloadPreview, toPerson, touchChatSeen } from "@/lib/chat-server";
+import { SAVED_TITLE, canHoldChatKey, ensureSavedChat, lastSeenMap, openPayload, openTitle, payloadPreview, toPerson, touchChatSeen } from "@/lib/chat-server";
 import { syncOfficialChats } from "@/lib/chat-official";
 
 export async function GET(req: NextRequest) {
@@ -10,9 +10,11 @@ export async function GET(req: NextRequest) {
   const all = req.nextUrl.searchParams.get("all") === "1" && canHoldChatKey(session.user);
   void touchChatSeen(session.user.id);
   await syncOfficialChats();
+  await ensureSavedChat(session.user.id).catch(() => null);
 
   const memberships = all
     ? await prisma.chat.findMany({
+        where: { OR: [{ kind: { not: "saved" } }, { members: { some: { userId: session.user.id, leftAt: null } } }] },
         include: {
           members: {
             where: { leftAt: null },
@@ -110,6 +112,8 @@ export async function GET(req: NextRequest) {
     const title =
       c.kind === "direct"
         ? ""
+        : c.kind === "saved"
+          ? SAVED_TITLE
         : (await openTitle(c.titleIv, c.titleCipher)) || (c.kind === "studio" ? "Студия" : c.kind === "dept" ? "Отдел" : "Беседа");
     chats.push({
       id: c.id,
@@ -139,7 +143,7 @@ export async function GET(req: NextRequest) {
     });
   }
   chats.sort((a, b) => {
-    const rank = (k: string) => (k === "studio" ? 0 : k === "dept" ? 1 : 2);
+    const rank = (k: string) => (k === "saved" ? -1 : k === "studio" ? 0 : k === "dept" ? 1 : 2);
     const ra = rank(a.kind);
     const rb = rank(b.kind);
     if (ra !== rb) return ra - rb;

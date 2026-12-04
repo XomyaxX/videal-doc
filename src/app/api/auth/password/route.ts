@@ -11,6 +11,7 @@ export async function POST(req: NextRequest) {
     String(body?.current || ""),
     String(body?.next || ""),
     session.token,
+    body?.confirm !== undefined ? String(body.confirm) : undefined,
   );
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: 400 });
   await audit({ userId: session.user.id, action: "password.change", entity: "user", entityId: session.user.id });

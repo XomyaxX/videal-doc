@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
     return NextResponse.json({ error: "Файл больше 8 ГБ" }, { status: 400 });
   }
   void pruneTmpUploads("tmp-library");
-  const dir = assertInside(fileRoot(), path.join(fileRoot(), "tmp-library", `share-${uploadId}`));
+  const dir = assertInside(fileRoot(), path.join(/* turbopackIgnore: true */ fileRoot(), "tmp-library", `share-${uploadId}`));
   await mkdir(dir, { recursive: true });
   const part = assertInside(dir, path.join(dir, `${String(chunkIndex).padStart(5, "0")}.part`));
   await pipeline(

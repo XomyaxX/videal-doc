@@ -92,7 +92,7 @@ export function VerifyForm({ preferDigits = false }: { preferDigits?: boolean })
         <div className="mt-4">
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt="QR для входа" className="mx-auto rounded-xl border border-line bg-white p-2" />
+            <img src={qr} alt="QR для входа" className="mx-auto rounded-xl border border-line bg-card p-2" />
           ) : (
             <p className="text-center text-sm text-muted">Готовим квадрат…</p>
           )}

@@ -1,3 +1,4 @@
+import { asSize } from "./file-size";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { canLeadProd } from "./prod";
@@ -173,7 +174,7 @@ export function serializeMeet(
     viewers?: { userId: string }[];
   },
   meId: string,
-  fileRows?: { id: string; originalName: string; mimeType: string; size: number }[],
+  fileRows?: { id: string; originalName: string; mimeType: string; size: number | bigint }[],
   extra?: { myName?: string },
 ) {
   const byId = Object.fromEntries((fileRows || []).map((f) => [f.id, f]));
@@ -233,7 +234,7 @@ export function serializeMeet(
         id: f.fileId,
         name: rec?.originalName || "файл",
         mime: rec?.mimeType || "",
-        size: rec?.size || 0,
+        size: asSize(rec?.size || 0),
         previewFileId: f.previewFileId || "",
       };
     }),

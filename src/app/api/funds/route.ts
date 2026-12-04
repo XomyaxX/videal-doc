@@ -6,7 +6,7 @@ import { nextNumber } from "@/lib/sequence";
 import { rubToKopecks } from "@/lib/money";
 import { notify } from "@/lib/notify";
 import { audit } from "@/lib/audit";
-import { saveUpload } from "@/lib/files";
+import { crmMaxUploadBytes, formFileEntries, saveFormFile } from "@/lib/big-upload";
 import { officeYmd } from "@/lib/dates";
 import { isFundApprover } from "@/lib/leaders";
 import { archiveFund } from "@/lib/archive";
@@ -82,17 +82,8 @@ export async function POST(req: NextRequest) {
       status: "draft",
     },
   });
-  const files = form.getAll("files");
-  for (const file of files) {
-    if (!(file instanceof File) || file.size === 0) continue;
-    const buf = Buffer.from(await file.arrayBuffer());
-    const saved = await saveUpload({
-      buffer: buf,
-      originalName: file.name,
-      declaredMime: file.type,
-      userId: session.user.id,
-      maxBytes: (settings?.maxUploadMb || 32) * 1024 * 1024,
-    });
+  for (const file of formFileEntries(form, "files")) {
+    const saved = await saveFormFile(file, { userId: session.user.id, maxBytes: crmMaxUploadBytes(settings) });
     await prisma.fundRequestFile.create({ data: { requestId: created.id, fileId: saved.id } });
   }
   const submit = form.get("submit") === "true" || form.get("submit") === "on";

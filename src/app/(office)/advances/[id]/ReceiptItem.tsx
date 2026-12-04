@@ -7,6 +7,7 @@ import { CameraAttach } from "@/components/CameraAttach";
 import { formatMoney, kopecksToRub } from "@/lib/money";
 import { fmtDateTime } from "@/lib/dates";
 import { RemoveReceipt } from "./RemoveReceipt";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 export type ReceiptView = {
   id: string;
@@ -62,7 +63,7 @@ export function ReceiptItem({
     fd.delete("file");
     fd.delete("files");
     for (const file of files) fd.append("file", file);
-    const res = await fetch(`/api/advances/${reportId}/receipts/${receipt.id}`, { method: "PATCH", body: fd });
+    const res = await postFormWithBigFiles(`/api/advances/${reportId}/receipts/${receipt.id}`, fd, { method: "PATCH" });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
@@ -133,7 +134,7 @@ export function ReceiptItem({
               <Input name="note" defaultValue={receipt.note} />
             </Field>
             <div className="sm:col-span-2 space-y-2">
-              <Field label="Ещё документы" hint="Уже прикреплённые остаются. Можно добавить фото, PDF или снимок с камеры.">
+              <Field label="Ещё документы" hint="Уже прикреплённые остаются. Можно добавить фото, PDF или снимок с камеры — до 5 ГБ.">
                 <Input
                   type="file"
                   multiple

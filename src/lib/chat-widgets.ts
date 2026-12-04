@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { bumpUnread, requireMember, sealPayload } from "./chat-server";
 import { notify } from "./notify";
 import { fullName } from "./names";
+import { asSize } from "./file-size";
 import type { ChatAskDto, ChatPayload, ChatPollDto, ChatTaskDto } from "./chat-types";
 import type { SessionUser } from "./types";
 
@@ -112,7 +113,7 @@ export async function serializeAsk(
         id,
         name: byId[id]?.originalName || "файл",
         mime: byId[id]?.mime || "",
-        size: byId[id]?.size || 0,
+        size: asSize(byId[id]?.size || 0),
       })),
       createdAt: r.createdAt.toISOString(),
     })),

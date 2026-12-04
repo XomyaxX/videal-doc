@@ -79,7 +79,7 @@ export function FileDrop({
         />
       </label>
       {files.length > 0 ? (
-        <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-white px-3">
+        <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-card px-3">
           {files.map((f) => (
             <li key={f.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               {f.href || !f.id.includes(".") ? (

@@ -1,0 +1,19 @@
+.cv-proto-arrows {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.cv-proto-arrows path {
+  fill: none;
+  stroke: #0d99ff;
+  stroke-width: 1.5;
+}
+.cv-proto-arrows polygon {
+  fill: #0d99ff;
+}
+.cv-proto-arrows text {
+  fill: #fff;
+  font-size: 11px;
+  font-family: var(--cv-font, Inter, sans-serif);
+}

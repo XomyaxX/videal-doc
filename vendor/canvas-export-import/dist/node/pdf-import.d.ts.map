@@ -1,0 +1,1 @@
+{"version":3,"file":"pdf-import.d.ts","sourceRoot":"","sources":["../../src/node/pdf-import.ts"],"names":[],"mappings":"AAGA,OAAO,EAAE,KAAK,gBAAgB,EAAE,KAAK,eAAe,EAAE,KAAK,eAAe,EAAiB,MAAM,kBAAkB,CAAC;AAEpH;;;GAGG;AACH,wBAAgB,eAAe,IAAI,eAAe,CA+CjD;AAED,qGAAqG;AACrG,wBAAgB,SAAS,CAAC,KAAK,EAAE,UAAU,EAAE,CAAC,GAAE,gBAAqB,GAAG,OAAO,CAAC,eAAe,CAAC,CAE/F"}

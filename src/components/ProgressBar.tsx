@@ -29,7 +29,7 @@ export function ProgressBar({
           </span>
         </div>
       ) : null}
-      <div className={cn("overflow-hidden rounded-full bg-[#ddd6c8]", h)}>
+      <div className={cn("overflow-hidden rounded-full bg-[var(--st-empty)]", h)}>
         <div className={cn("h-full rounded-full transition-[width]", fill)} style={{ width: `${v}%` }} />
       </div>
     </div>

@@ -65,3 +65,8 @@ prisma/upsert-sublead.ts
 next-env.d.ts
 
 docs/videal-edo-�������.md
+
+# wave-a deploy artifacts
+/.wave-a/
+/.next.bak/
+/.next.prev/

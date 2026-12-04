@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { userCan } from "@/lib/types";
 import { prisma } from "@/lib/prisma";
 import { nextNumber } from "@/lib/sequence";
-import { hrType } from "@/lib/hrdocs";
+import { HR_INBOX_STATUSES, hrType, validateHrPayload } from "@/lib/hrdocs";
 import { isHrAddressee } from "@/lib/leaders";
 import { archiveHrLetter } from "@/lib/archive";
 import { notifyHrSubmitted } from "@/lib/hr-submit";
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const inbox = req.nextUrl.searchParams.get("inbox") === "1";
   const rows = await prisma.hrRequest.findMany({
     where: inbox
-      ? { managerId: session.user.id, status: { in: ["review", "accepted", "rejected", "rework"] } }
+      ? { managerId: session.user.id, status: { in: [...HR_INBOX_STATUSES] } }
       : { authorId: session.user.id },
     include: { author: { select: USER_SAFE_SELECT }, manager: { select: USER_SAFE_SELECT } },
     orderBy: { createdAt: "desc" },
@@ -44,6 +44,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Выберите руководителя из списка" }, { status: 400 });
   }
   const payload = body?.payload && typeof body.payload === "object" ? body.payload : {};
+  const invalid = validateHrPayload(type, payload as Record<string, string>);
+  if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
   const number = await nextNumber("hr", "ЗЯ");
   const created = await prisma.hrRequest.create({
     data: {

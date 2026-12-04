@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { APPROVE_DENIED, STATUS_LABEL } from "@/lib/prod";
 
 export type BoardCol = { id: string; stripe: string; well: string };
@@ -28,6 +28,9 @@ export function BoardKanban({
 }) {
   const router = useRouter();
   const [cards, setCards] = useState(initial);
+  useEffect(() => {
+    setCards(initial);
+  }, [initial]);
   const [over, setOver] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

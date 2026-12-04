@@ -8,12 +8,14 @@ import { fullName } from "@/lib/names";
 import { genderLabel } from "@/lib/gender";
 import { fmtBirth, officeYmd, utcMonthDay } from "@/lib/dates";
 import { USER_SAFE_SELECT } from "@/lib/user-public";
+import { canManageBetaAccess, userIdsWithAnyBeta } from "@/lib/beta-access";
 
-function empHref(opts: { q?: string; dept?: string; role?: string }) {
+function empHref(opts: { q?: string; dept?: string; role?: string; beta?: string }) {
   const p = new URLSearchParams();
   if (opts.q) p.set("q", opts.q);
   if (opts.dept) p.set("dept", opts.dept);
   if (opts.role) p.set("role", opts.role);
+  if (opts.beta) p.set("beta", opts.beta);
   const s = p.toString();
   return s ? `/employees?${s}` : "/employees";
 }
@@ -32,6 +34,8 @@ type PersonCard = {
   role: { name: string };
   department: { name: string } | null;
   position: { name: string } | null;
+  suspendedTo?: string;
+  beta?: boolean;
 };
 
 function EmployeeCard({
@@ -46,6 +50,7 @@ function EmployeeCard({
   manage: boolean;
   leaving?: boolean;
   clearanceId?: string;
+  beta?: boolean;
 }) {
   const today = officeYmd().slice(5);
   return (
@@ -92,6 +97,8 @@ function EmployeeCard({
               </Pill>
             ) : null}
             {p.birthDate && utcMonthDay(p.birthDate) === today ? <Pill tone="wait">день рождения</Pill> : null}
+            {p.beta ? <Pill tone="wait">бета</Pill> : null}
+            {p.suspendedTo ? <Pill tone="bad">отстранён до {p.suspendedTo.slice(8, 10)}.{p.suspendedTo.slice(5, 7)}</Pill> : null}
           </div>
         </div>
       </Card>
@@ -102,7 +109,7 @@ function EmployeeCard({
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; dept?: string; role?: string }>;
+  searchParams: Promise<{ q?: string; dept?: string; role?: string; beta?: string }>;
 }) {
   const user = await requirePermission("users.view");
   const manage = can(user, "users.manage");
@@ -110,8 +117,9 @@ export default async function EmployeesPage({
   const q = (sp.q || "").trim();
   const dept = (sp.dept || "").trim();
   const role = (sp.role || "").trim();
+  const beta = (sp.beta || "").trim() === "1";
 
-  const [departments, people, openSheets] = await Promise.all([
+  const [departments, peopleRaw, openSheets, suspNow] = await Promise.all([
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
     prisma.user.findMany({
       where: {
@@ -144,7 +152,15 @@ export default async function EmployeesPage({
       where: { status: "open" },
       select: { id: true, userId: true },
     }),
+    prisma.userSuspension.findMany({
+      where: { liftedAt: null, fromYmd: { lte: officeYmd() }, toYmd: { gte: officeYmd() } },
+      select: { userId: true, toYmd: true },
+    }),
   ]);
+  const suspTo = new Map(suspNow.map((s) => [s.userId, s.toYmd]));
+  const betaIds = await userIdsWithAnyBeta(peopleRaw.map((p) => p.id));
+  const peopleAll = peopleRaw.map((p) => ({ ...p, suspendedTo: suspTo.get(p.id), beta: betaIds.has(p.id) }));
+  const people = beta ? peopleAll.filter((p) => p.beta) : peopleAll;
 
   const sheetByUser = new Map(openSheets.map((s) => [s.userId, s.id]));
   const leaving = people.filter((p) => p.status === "dismissed" || sheetByUser.has(p.id));
@@ -174,11 +190,12 @@ export default async function EmployeesPage({
             name="q"
             defaultValue={q}
             placeholder="Фамилия, имя, логин, телефон, должность"
-            className="w-full rounded-xl border border-line bg-white px-3 py-2.5"
+            className="w-full rounded-xl border border-line bg-card px-3 py-2.5"
           />
         </label>
         {dept ? <input type="hidden" name="dept" value={dept} /> : null}
         {role ? <input type="hidden" name="role" value={role} /> : null}
+        {beta ? <input type="hidden" name="beta" value="1" /> : null}
         <Button type="submit" variant="secondary">
           Найти
         </Button>
@@ -186,25 +203,35 @@ export default async function EmployeesPage({
 
       <div className="mb-6 flex flex-wrap gap-2">
         <Link
-          href={empHref({ q })}
-          className={`rounded-xl px-3 py-2 text-sm font-semibold ${!dept && !role ? "bg-navy !text-white" : "border border-line bg-white text-navy"}`}
+          href={empHref({ q, beta: beta ? "1" : undefined })}
+          className={`rounded-xl px-3 py-2 text-sm font-semibold ${!dept && !role ? "bg-navy !text-white" : "border border-line bg-card text-navy"}`}
         >
           Все отделы
         </Link>
         <Link
-          href={empHref({ q, role: "remote" })}
+          href={empHref({ q, role: "remote", beta: beta ? "1" : undefined })}
           className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-            role === "remote" ? "bg-navy !text-white" : "border border-line bg-white text-navy"
+            role === "remote" ? "bg-navy !text-white" : "border border-line bg-card text-navy"
           }`}
         >
           Дистанционные
         </Link>
+        {canManageBetaAccess(user) ? (
+          <Link
+            href={empHref({ q, dept, role, beta: beta ? undefined : "1" })}
+            className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+              beta ? "bg-navy !text-white" : "border border-line bg-card text-navy"
+            }`}
+          >
+            Бета-тесты
+          </Link>
+        ) : null}
         {departments.map((d) => (
           <Link
             key={d.id}
-            href={empHref({ q, dept: d.id })}
+            href={empHref({ q, dept: d.id, beta: beta ? "1" : undefined })}
             className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-              dept === d.id ? "bg-navy !text-white" : "border border-line bg-white text-navy"
+              dept === d.id ? "bg-navy !text-white" : "border border-line bg-card text-navy"
             }`}
           >
             {d.name}
@@ -222,7 +249,7 @@ export default async function EmployeesPage({
         <section>
           <div className="grid gap-3 md:grid-cols-2">
             {working.map((p) => (
-              <EmployeeCard key={p.id} p={p} meId={user.id} manage={manage} />
+              <EmployeeCard key={p.id} p={p} meId={user.id} manage={manage} beta={p.beta} />
             ))}
           </div>
         </section>
@@ -239,6 +266,7 @@ export default async function EmployeesPage({
                 meId={user.id}
                 manage={manage}
                 leaving
+                beta={p.beta}
                 clearanceId={sheetByUser.get(p.id)}
               />
             ))}

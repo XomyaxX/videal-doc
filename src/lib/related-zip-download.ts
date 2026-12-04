@@ -78,6 +78,7 @@ export async function downloadRelatedZip(opts: {
   let jobId = "";
   let finished = false;
   let writable = opts.writable || null;
+  let native = false;
   try {
     opts.onProgress({ pct: 1, loaded: 0, total: opts.estimate || 0, phase: "prepare", label: "Собираю архив…" });
     const started = await fetch("/api/data/related-job", {
@@ -107,6 +108,20 @@ export async function downloadRelatedZip(opts: {
     if (job.status !== "ready") throw new Error(job.error || job.hint || "Не удалось собрать архив");
 
     const total = job.bytes || opts.estimate || 0;
+    if (!writable) {
+      // Нет showSaveFilePicker (Firefox/Safari): обычное скачивание браузером — без сборки в памяти, работает и > 5 ГБ.
+      const a = document.createElement("a");
+      a.href = `/api/data/related-zip?job=${encodeURIComponent(jobId)}`;
+      a.download = job.name || opts.suggestedName;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      native = true;
+      opts.onProgress({ pct: 100, loaded: total, total, phase: "done", label: "Архив готов — браузер скачивает его", hint: "Ход скачивания — в загрузках браузера" });
+      finished = true;
+      return;
+    }
     opts.onProgress({ pct: 0, loaded: 0, total, phase: "download", label: "Скачиваю" });
     const res = await fetch(`/api/data/related-zip?job=${encodeURIComponent(jobId)}`, {
       credentials: "same-origin",
@@ -122,7 +137,6 @@ export async function downloadRelatedZip(opts: {
     if (!res.body) throw new Error("Пустой ответ");
 
     const reader = res.body.getReader();
-    const chunks: ArrayBuffer[] = [];
     let loaded = 0;
     while (true) {
       const { done, value } = await reader.read();
@@ -137,24 +151,11 @@ export async function downloadRelatedZip(opts: {
         phase: "download",
         label: "Скачиваю",
       });
-      if (writable) await writable.write(value);
-      else chunks.push(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer);
+      await writable.write(value);
     }
-    if (writable) {
-      await writable.close();
-      writable = null;
-    } else {
-      const blob = new Blob(chunks, { type: "application/zip" });
-      const href = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = href;
-      a.download = name;
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(href), 30_000);
-    }
+    void name;
+    await writable.close();
+    writable = null;
     opts.onProgress({ pct: 100, loaded, total: size || loaded, phase: "done", label: "Готово" });
     finished = true;
   } catch (e) {
@@ -163,7 +164,8 @@ export async function downloadRelatedZip(opts: {
     throw e;
   } finally {
     setHeavyDownload(false);
-    const cancel = finished || opts.signal?.aborted;
+    // При обычном скачивании браузером задание не удаляем: файл ещё отдаётся (сервер уберёт его сам: через 15 мин после полной отдачи или через 2 ч после готовности; пока файл отдаётся — не трогает).
+    const cancel = (finished && !native) || opts.signal?.aborted;
     if (jobId && cancel) {
       void fetch(`/api/data/related-job?id=${encodeURIComponent(jobId)}`, {
         method: "DELETE",

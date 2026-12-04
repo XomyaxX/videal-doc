@@ -1,0 +1,48 @@
+{
+  "_comment": "Шаблон ответов владельца. Скопируйте в owner-answers.json и замените значения. directorMode: shared|assigned; directorPool: shared (весь пул каждому) | split (поровну); directorFactEnabled: true|false. Слот можно не указывать — останется «не назначено». Человек: userId ИЛИ login (активный, однозначный). Слот «Денис (ожидается)» оставьте пустым ({}) до появления человека в CRM; после — login и startsOn (доля плана считается с этой даты). Замена человека в слоте в середине месяца: новый login и startsOn = первый день нового человека; прежний считается до дня перед ней. Режим assigned (directorMode=assigned): в settings.links перечислите, какие ПР закреплены за каким режиссёром и с какой даты: [{director:{login}, prompts:[ключи слотов или {login}], startsOn}]. Закрепление действует только с startsOn; дата в закрытом месяце — отказ. В режиме shared links не нужны (можно удалить ключ).",
+  "dept": "maksarg",
+  "settings": {
+    "directorMode": "shared",
+    "directorPool": "shared",
+    "directorFactEnabled": false,
+    "nameMap": {
+      "alexander": {
+        "login": "<логин Александра>",
+        "startsOn": "2026-12-01"
+      },
+      "mikhail": {
+        "login": "<логин Михаила>",
+        "startsOn": "2026-12-01"
+      },
+      "kirill": {
+        "login": "<логин Кирилла>",
+        "startsOn": "2026-12-01"
+      },
+      "denis": {
+        "login": "<логин Дениса — когда появится в CRM>",
+        "startsOn": "<дата закрепления, YYYY-MM-DD>"
+      }
+    },
+    "links": [
+      {
+        "director": {
+          "login": "<логин режиссёра 1>"
+        },
+        "prompts": [
+          "alexander",
+          "kirill"
+        ],
+        "startsOn": "2026-12-01"
+      },
+      {
+        "director": {
+          "login": "<логин режиссёра 2>"
+        },
+        "prompts": [
+          "mikhail"
+        ],
+        "startsOn": "2026-12-01"
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button, Card, ErrorText, Field, Input, Select, Textarea } from "@/components/ui";
 import { officeYmd } from "@/lib/dates";
+import { postFormWithBigFiles } from "@/lib/crm-upload-client";
 
 export function RegistryForm() {
   const [busy, setBusy] = useState(false);
@@ -12,7 +13,7 @@ export function RegistryForm() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/registry", { method: "POST", body: new FormData(e.currentTarget) });
+    const res = await postFormWithBigFiles("/api/registry", new FormData(e.currentTarget));
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
@@ -46,7 +47,7 @@ export function RegistryForm() {
             <Textarea name="comment" placeholder="Куда положили бумагу, кто вёл" />
           </Field>
         </div>
-        <Field label="Файл" hint="Не обязательно. Скан или PDF.">
+        <Field label="Файл" hint="Не обязательно. Скан или PDF, до 5 ГБ.">
           <Input name="file" type="file" />
         </Field>
       </Card>

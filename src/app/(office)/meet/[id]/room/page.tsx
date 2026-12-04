@@ -15,5 +15,11 @@ export default async function MeetRoomPage({ params }: { params: Promise<{ id: s
         select: { id: true, originalName: true, mimeType: true, size: true },
       })
     : [];
-  return <MeetRoom meet={serializeMeet(meet, user.id, recs, { myName: user.fullName })} meId={user.id} />;
+  return (
+    <MeetRoom
+      meet={serializeMeet(meet, user.id, recs, { myName: user.fullName })}
+      meId={user.id}
+      crmUrls={{ publicUrl: process.env.CRM_PUBLIC_URL || "", lanUrl: process.env.CRM_LAN_URL || "" }}
+    />
+  );
 }

@@ -1,0 +1,79 @@
+{
+  "name": "@videal-doc/canvas-assets",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Конвейер ассетов раздела «Холст» CRM Видеал.Док: sniff, GIF→PNG, HEIC→JPEG, санитайз SVG, постер видео",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "INTEGRATION.md",
+    "LICENSES.md",
+    "CHANGELOG.md",
+    "integration",
+    "licenses"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "browser": "./dist/browser/index.js",
+      "default": "./dist/browser/index.js"
+    },
+    "./browser/heic-worker": {
+      "types": "./dist/browser/heic-worker.d.ts",
+      "default": "./dist/browser/heic-worker.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "fixtures": "python3 scripts/make-fixtures.py",
+    "smoke": "node scripts/smoke.mjs",
+    "platforms": "node scripts/platform-check.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run smoke && npm run platforms"
+  },
+  "dependencies": {
+    "dompurify": "^3.4.17",
+    "jsdom": "^31.0.0",
+    "libheif-js": "^1.23.5"
+  },
+  "peerDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "sharp": ">=0.35.5 <0.36"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.19.2",
+    "@types/pngjs": "^6.0.5",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.0",
+    "pngjs": "^7.0.0",
+    "sharp": "^0.35.5",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@resvg/resvg-js": {
+      "optional": true
+    }
+  }
+}

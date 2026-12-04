@@ -52,7 +52,7 @@ export function SetupForm() {
       </p>
       {qr ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={qr} alt="QR для приложения" className="mx-auto mt-4 rounded-xl border border-line bg-white p-2" />
+        <img src={qr} alt="QR для приложения" className="mx-auto mt-4 rounded-xl border border-line bg-card p-2" />
       ) : (
         <p className="mt-4 text-sm text-muted">Готовим код…</p>
       )}

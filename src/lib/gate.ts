@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "./prisma";
 import { requestOrigin } from "./origin";
 import { gateBgMeta } from "./gate-bg";
+import { dutyToday, inDutyBoardWindow } from "./duty";
 import { isOfficeLanIp, isOnSite, requestTrustedIp } from "./presence";
 
 /** TV should open the LAN address so the live QR is not on the public internet. */
@@ -90,8 +91,18 @@ export async function currentGate(key: string) {
 export async function gateScreenPayload(req: NextRequest) {
   const gate = await openGateToken();
   const url = `${gatePublicOrigin(req)}/arrive?t=${encodeURIComponent(gate.token)}`;
-  const [qr, media] = await Promise.all([gateQrDataUrl(url), gateBgMeta()]);
+  const [qr, media, today] = await Promise.all([
+    gateQrDataUrl(url),
+    gateBgMeta(),
+    dutyToday().catch(() => null),
+  ]);
+  const duty =
+    today && today.workday && (today.trash || today.clean.length)
+      ? { show: inDutyBoardWindow(), trash: today.trash, clean: today.clean, labels: today.labels }
+      : null;
   return {
+    serverNow: new Date().toISOString(),
+    duty,
     qr,
     expiresAt: gate.expiresAt.toISOString(),
     media: media ? { kind: media.kind, name: media.name, v: media.v } : null,

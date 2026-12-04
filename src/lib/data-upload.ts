@@ -31,7 +31,7 @@ export async function uploadDataFile(opts: {
   const size = opts.file.size;
   const total = Math.max(1, Math.ceil(size / CHUNK));
   const uploadId = newUploadId();
-  let last: { rel?: string; error?: string; written?: string[]; skippedGlobal?: string[]; remapped?: number } = {};
+  let last: { rel?: string; error?: string; [key: string]: unknown } = {};
   for (let i = 0; i < total; i++) {
     const blob = opts.file.slice(i * CHUNK, (i + 1) * CHUNK);
     const fd = new FormData();

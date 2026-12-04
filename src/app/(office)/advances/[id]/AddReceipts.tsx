@@ -15,7 +15,7 @@ export function AddReceipts({ reportId }: { reportId: string }) {
           type="button"
           onClick={() => setMode("qr")}
           className={`rounded-2xl border p-5 text-left shadow-[var(--shadow)] ${
-            mode === "qr" ? "border-gold bg-white" : "border-line bg-card hover:border-gold"
+            mode === "qr" ? "border-gold bg-card" : "border-line bg-card hover:border-gold"
           }`}
         >
           <div className="font-serif text-2xl text-navy">Чек по QR</div>
@@ -25,7 +25,7 @@ export function AddReceipts({ reportId }: { reportId: string }) {
           type="button"
           onClick={() => setMode("manual")}
           className={`rounded-2xl border p-5 text-left shadow-[var(--shadow)] ${
-            mode === "manual" ? "border-gold bg-white" : "border-line bg-card hover:border-gold"
+            mode === "manual" ? "border-gold bg-card" : "border-line bg-card hover:border-gold"
           }`}
         >
           <div className="font-serif text-2xl text-navy">Составить с нуля</div>

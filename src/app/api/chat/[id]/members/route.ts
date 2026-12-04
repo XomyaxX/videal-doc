@@ -13,6 +13,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const official = member.chat.kind === "studio" || member.chat.kind === "dept";
   const body = await req.json().catch(() => null);
 
+  if (member.chat.kind === "saved") {
+    return NextResponse.json({ error: "«Избранное» — личный чат, состав не меняется" }, { status: 403 });
+  }
   if (body?.leave === true) {
     if (member.adminView || official) {
       return NextResponse.json({ error: official ? "Из общего чата отдела или студии нельзя выйти" : "Нет чата" }, { status: 403 });

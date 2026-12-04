@@ -48,9 +48,17 @@ export function StatementActions({
         </>
       ) : null}
       {isAuthor && status === "review" ? (
-        <p className="text-sm text-muted">
-          Заявление у руководителя. Распечатать, подписать и передать нужно после согласования.
-        </p>
+        <>
+          <p className="text-sm text-muted">
+            Заявление у руководителя. Распечатать, подписать и передать нужно после согласования.
+          </p>
+          <Button disabled={busy} variant="secondary" onClick={() => act("withdraw")}>
+            Отозвать
+          </Button>
+        </>
+      ) : null}
+      {status === "withdrawn" ? (
+        <p className="text-sm text-muted">Заявление отозвано автором.</p>
       ) : null}
       {isAuthor && status === "accepted" ? (
         <p className="text-sm">Согласовано. Распечатайте PDF, подпишите и передайте руководителю.</p>

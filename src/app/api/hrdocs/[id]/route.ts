@@ -5,6 +5,9 @@ import { notify } from "@/lib/notify";
 import { archiveHrLetter, archiveHrScan } from "@/lib/archive";
 import { notifyHrSubmitted } from "@/lib/hr-submit";
 import { USER_SAFE_ORG_SELECT } from "@/lib/user-public";
+import { HR_SUBMITTABLE_STATUSES, hrStatusUpdateConflict, revokeHrGuard, validateHrPayload } from "@/lib/hrdocs";
+import { decideHrRequest, tryHrStatusUpdate, withdrawHrRequest } from "@/lib/hrdocs-status";
+
 
 async function load(id: string) {
   return prisma.hrRequest.findUnique({
@@ -44,6 +47,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const theirs = row.managerId === session.user.id;
 
   if (action === "save" && mine && ["draft", "rework"].includes(row.status)) {
+    if (body.payload) {
+      const invalid = validateHrPayload(row.type, body.payload as Record<string, string>);
+      if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+    }
     await prisma.hrRequest.update({
       where: { id },
       data: {
@@ -66,35 +73,46 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     return NextResponse.json({ ok: true });
   }
 
-  if (action === "submit" && mine && ["draft", "signed", "rework"].includes(row.status)) {
-    await prisma.hrRequest.update({ where: { id }, data: { status: "review" } });
+  if (action === "submit" && mine) {
+    const count = await tryHrStatusUpdate(prisma, {
+      id,
+      from: HR_SUBMITTABLE_STATUSES,
+      data: { status: "review" },
+    });
+    if (count === 0) {
+      return NextResponse.json({ error: hrStatusUpdateConflict("submit") }, { status: 409 });
+    }
     await archiveHrLetter(id, true);
     if (row.signedFileId) await archiveHrScan(id);
     await notifyHrSubmitted({ ...row, id }, session.user.id);
     return NextResponse.json({ ok: true });
   }
 
-  if ((action === "accept" || action === "reject" || action === "rework") && theirs && row.status === "review") {
-    const next = action === "accept" ? "accepted" : action === "reject" ? "rejected" : "rework";
-    await prisma.hrRequest.update({
-      where: { id },
-      data: { status: next, managerNote: String(body.note || "") },
-    });
-    await notify({
-      userId: row.authorId,
-      title:
-        next === "accepted"
-          ? "Заявление согласовано"
-          : next === "rejected"
-            ? "Заявление отклонено"
-            : "Заявление вернули",
-      body:
-        next === "accepted"
-          ? `${row.number}: распечатайте, подпишите и передайте руководителю`
-          : String(body.note || row.number),
-      link: `/statements/${id}`,
-      urgency: next === "rejected" || next === "rework" ? "urgent" : "normal",
-    });
+  if (action === "withdraw") {
+    const gate = revokeHrGuard(session.user.id, row);
+    if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
+    const result = await withdrawHrRequest(
+      prisma,
+      { id, managerId: row.managerId, number: row.number, title: row.title },
+      notify,
+    );
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ ok: true });
+  }
+
+  if ((action === "accept" || action === "reject" || action === "rework") && theirs) {
+    const result = await decideHrRequest(
+      prisma,
+      {
+        id,
+        authorId: row.authorId,
+        number: row.number,
+        action,
+        note: String(body.note || ""),
+      },
+      notify,
+    );
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ ok: true });
   }
 

@@ -133,7 +133,7 @@ export function VoicePlayer({
         <span className="w-8 shrink-0 text-[11px] tabular-nums text-muted">{formatVoiceTime((dur - cur) * 1000)}</span>
         <button
           type="button"
-          className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-navy hover:bg-white"
+          className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-navy hover:bg-card"
           onClick={() => {
             const i = SPEEDS.indexOf(speed);
             const next = SPEEDS[(i + 1) % SPEEDS.length];

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission, can } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Button, Card, Empty, PageHeader, Pill } from "@/components/ui";
-import { HR_STATUS, hrType } from "@/lib/hrdocs";
+import { HR_INBOX_STATUSES, HR_STATUS, hrType } from "@/lib/hrdocs";
 import { fmtDate } from "@/lib/dates";
 import { fullName } from "@/lib/names";
 import { isHrAddressee } from "@/lib/leaders";
@@ -23,7 +23,9 @@ export default async function StatementsPage({
       role: { code: user.roleCode, name: user.roleName },
     });
   const rows = await prisma.hrRequest.findMany({
-    where: inbox ? { managerId: user.id } : { authorId: user.id },
+    where: inbox
+      ? { managerId: user.id, status: { in: [...HR_INBOX_STATUSES] } }
+      : { authorId: user.id },
     include: { author: { select: USER_SAFE_SELECT }, manager: { select: USER_SAFE_SELECT } },
     orderBy: { createdAt: "desc" },
   });
@@ -37,14 +39,14 @@ export default async function StatementsPage({
       <div className="mb-4 flex gap-2">
         <Link
           href="/statements"
-          className={`rounded-xl px-3 py-2 text-sm font-semibold ${!inbox ? "bg-navy !text-white" : "border border-line bg-white text-navy"}`}
+          className={`rounded-xl px-3 py-2 text-sm font-semibold ${!inbox ? "bg-navy !text-white" : "border border-line bg-card text-navy"}`}
         >
           Мои
         </Link>
         {canInbox ? (
           <Link
             href="/statements?inbox=1"
-            className={`rounded-xl px-3 py-2 text-sm font-semibold ${inbox ? "bg-navy !text-white" : "border border-line bg-white text-navy"}`}
+            className={`rounded-xl px-3 py-2 text-sm font-semibold ${inbox ? "bg-navy !text-white" : "border border-line bg-card text-navy"}`}
           >
             На мне
           </Link>

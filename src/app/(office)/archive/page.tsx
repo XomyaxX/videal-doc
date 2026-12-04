@@ -109,7 +109,7 @@ export default async function ArchivePage({
         {viewAll && allowedPeople.length > 0 ? (
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-muted">Сотрудник</span>
-            <select name="user" defaultValue={person.id} className="rounded-xl border border-line bg-white px-3 py-2.5">
+            <select name="user" defaultValue={person.id} className="rounded-xl border border-line bg-card px-3 py-2.5">
               {allowedPeople.map((p) => (
                 <option key={p.id} value={p.id}>
                   {fullName(p)}
@@ -120,7 +120,7 @@ export default async function ArchivePage({
         ) : null}
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-muted">Вид</span>
-          <select name="kind" defaultValue={kind} className="rounded-xl border border-line bg-white px-3 py-2.5">
+          <select name="kind" defaultValue={kind} className="rounded-xl border border-line bg-card px-3 py-2.5">
             <option value="">Все</option>
             {Object.entries(ARCHIVE_KIND_LABEL).map(([code, label]) => (
               <option key={code} value={code}>
@@ -132,7 +132,7 @@ export default async function ArchivePage({
         {years.length > 1 ? (
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-muted">Год</span>
-            <select name="year" defaultValue={year} className="rounded-xl border border-line bg-white px-3 py-2.5">
+            <select name="year" defaultValue={year} className="rounded-xl border border-line bg-card px-3 py-2.5">
               <option value="">Все годы</option>
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -148,7 +148,7 @@ export default async function ArchivePage({
             name="q"
             defaultValue={q}
             placeholder="Название, номер, магазин…"
-            className="w-full rounded-xl border border-line bg-white px-3 py-2.5"
+            className="w-full rounded-xl border border-line bg-card px-3 py-2.5"
           />
         </label>
         <Button type="submit" variant="secondary">

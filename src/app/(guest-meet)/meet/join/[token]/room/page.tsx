@@ -23,7 +23,12 @@ export default async function GuestRoomPage({ params }: { params: Promise<{ toke
   const dto = serializeMeet(meet, guest.id, [], { myName: guest.name });
   return (
     <div className="fixed inset-0 z-50">
-      <MeetRoom meet={{ ...dto, canHost: false, canJoin: true }} meId={guest.id} hangupHref={`/meet/join/${token}`} />
+      <MeetRoom
+        meet={{ ...dto, canHost: false, canJoin: true }}
+        meId={guest.id}
+        hangupHref={`/meet/join/${token}`}
+        crmUrls={{ publicUrl: process.env.CRM_PUBLIC_URL || "", lanUrl: process.env.CRM_LAN_URL || "" }}
+      />
     </div>
   );
 }

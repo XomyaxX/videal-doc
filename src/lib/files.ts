@@ -4,6 +4,7 @@ import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "fs/promises
 import path from "path";
 import { pipeline } from "stream/promises";
 import { Transform } from "stream";
+import { sniffMedia } from "@videal-doc/canvas-assets/core";
 import { prisma } from "./prisma";
 import { userCan, type SessionUser } from "./types";
 import { canViewArchive } from "./archive-access";
@@ -38,12 +39,20 @@ const MAGIC: { mime: string; test: (b: Buffer) => boolean }[] = [
   { mime: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   { mime: "image/png", test: (b) => b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
   { mime: "image/webp", test: (b) => b.slice(0, 4).toString() === "RIFF" && b.slice(8, 12).toString() === "WEBP" },
+  // GIF распознаётся всегда, но в общий ALLOWED не входит: принимается только там, где вызывающий передал extraMimes (холст).
+  { mime: "image/gif", test: (b) => b.length >= 6 && ["GIF87a", "GIF89a"].includes(b.subarray(0, 6).toString("latin1")) },
+  // Холст 2.1b: HEIC-оригинал, видео, санитизированный SVG — распознаются всегда, принимаются только с extraMimes (холст).
+  { mime: "image/heic", test: (b) => sniffMedia(b).mime === "image/heic" || sniffMedia(b).mime === "image/heif" },
+  { mime: "video/mp4", test: (b) => sniffMedia(b).mime === "video/mp4" },
+  { mime: "video/webm", test: (b) => sniffMedia(b).mime === "video/webm" },
+  { mime: "video/quicktime", test: (b) => sniffMedia(b).mime === "video/quicktime" },
+  { mime: "image/svg+xml", test: (b) => sniffMedia(b).mime === "image/svg+xml" },
   { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", test: (b) => b[0] === 0x50 && b[1] === 0x4b },
   { mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", test: (b) => b[0] === 0x50 && b[1] === 0x4b },
 ];
 
 export function fileRoot(): string {
-  const root = process.env.FILE_ROOT || path.join(process.cwd(), "data", "files");
+  const root = process.env.FILE_ROOT || path.join(/* turbopackIgnore: true */ process.cwd(), "data", "files");
   return path.resolve(/* turbopackIgnore: true */ root);
 }
 
@@ -111,7 +120,7 @@ export async function pruneTmpUploads(subdir: string, maxAgeMs = 24 * 60 * 60 * 
   }
 }
 
-export function sniffMime(buffer: Buffer, declared: string, filename: string): string | null {
+export function sniffMime(buffer: Buffer, declared: string, filename: string, extraMimes?: Record<string, string[]>): string | null {
   const ext = path.extname(filename).toLowerCase();
   if (looksPdf(buffer) && (ext === ".pdf" || ext === "" || declared.includes("pdf"))) {
     return "application/pdf";
@@ -125,8 +134,10 @@ export function sniffMime(buffer: Buffer, declared: string, filename: string): s
   const magic = MAGIC.find((m) => m.test(buffer));
   const declaredNorm = declared.split(";")[0].trim().toLowerCase();
   const mime = magic?.mime || declaredNorm;
-  const allowedExt = ALLOWED[mime];
+  const allowedExt = ALLOWED[mime] ?? extraMimes?.[mime];
   if (!allowedExt) return null;
+  // доп. типы (extraMimes) — только по магическим байтам, без доверия заявленному MIME
+  if (!ALLOWED[mime] && magic?.mime !== mime) return null;
   if (ext && !allowedExt.includes(ext)) {
     if (mime.startsWith("image/") && [".jpg", ".jpeg", ".png", ".webp"].includes(ext)) return mime;
     if (!magic) return null;
@@ -140,10 +151,12 @@ export async function saveUpload(opts: {
   declaredMime: string;
   userId: string;
   maxBytes: number;
+  /** Доп. MIME → расширения сверх общего allowlist (только по магическим байтам). */
+  extraMimes?: Record<string, string[]>;
 }) {
   if (opts.buffer.length === 0) throw new Error("Пустой файл");
   if (opts.buffer.length > opts.maxBytes) throw new Error("Файл слишком большой");
-  const mime = sniffMime(opts.buffer, opts.declaredMime, opts.originalName);
+  const mime = sniffMime(opts.buffer, opts.declaredMime, opts.originalName, opts.extraMimes);
   if (!mime) throw new Error("Этот тип файла нельзя загрузить");
 
   const id = randomUUID();

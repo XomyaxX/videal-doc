@@ -76,6 +76,7 @@ export async function requireMember(user: SessionUser, chatId: string) {
   if (!canHoldChatKey(user)) return null;
   const chat = await prisma.chat.findUnique({ where: { id: chatId } });
   if (!chat) return null;
+  if (chat.kind === "saved") return null; // чужое «Избранное» не видно даже в adminView
   return {
     id: "",
     chatId,
@@ -130,7 +131,8 @@ export async function notifyChatMentions(opts: {
   text: string;
   mentionIds?: string[];
 }) {
-  const [members, author] = await Promise.all([
+  const [chat, members, author] = await Promise.all([
+    prisma.chat.findUnique({ where: { id: opts.chatId }, select: { kind: true } }),
     prisma.chatMember.findMany({
       where: { chatId: opts.chatId, leftAt: null, userId: { not: opts.authorId } },
       include: {
@@ -152,16 +154,55 @@ export async function notifyChatMentions(opts: {
     ),
   );
   const now = new Date();
+  // «Избранное»: себе push не шлём (участник только автор, но страхуемся явно).
+  if (chat?.kind === SAVED_KIND) return;
+  // Личные (direct): push каждому участнику кроме автора, если у него не активен mute.
+  const isDirect = chat?.kind === "direct";
   for (const m of members) {
-    const hit = fromLead || tagged.has(m.userId);
+    const muted = Boolean(m.mutedUntil && m.mutedUntil > now);
+    const hit = fromLead || tagged.has(m.userId) || (isDirect && !muted);
     if (!hit) continue;
-    if (!fromLead && m.mutedUntil && m.mutedUntil > now) continue;
+    if (!fromLead && muted) continue;
+    // Один push на участника за сообщение (mention/руководство/ЛС не дублируются).
     void sendWebPushToUser(m.userId, {
-      title: fromLead ? "Сообщение от руководства" : "Вас отметили в чате",
+      title: fromLead
+        ? "Сообщение от руководства"
+        : tagged.has(m.userId)
+          ? "Вас отметили в чате"
+          : "Новое личное сообщение",
       body: "Откройте чат",
       link: `/chat/${opts.chatId}`,
     }).catch((e) => console.error("push.chat", e));
   }
+}
+
+export const SAVED_KIND = "saved";
+export const SAVED_TITLE = "Избранное";
+
+async function findSavedChat(userId: string) {
+  const rows = await prisma.chatMember.findMany({
+    where: { userId, leftAt: null, chat: { kind: SAVED_KIND } },
+    select: { chatId: true, chat: { select: { createdAt: true } } },
+  });
+  rows.sort((x, y) => x.chat.createdAt.getTime() - y.chat.createdAt.getTime() || x.chatId.localeCompare(y.chatId));
+  return rows.map((r) => r.chatId);
+}
+
+/** «Избранное» (как Saved Messages в Telegram): один чат на пользователя, единственный участник — он сам. Лениво и идемпотентно. */
+export async function ensureSavedChat(userId: string) {
+  const found = await findSavedChat(userId);
+  if (found.length) return { id: found[0], existing: true };
+  const chat = await prisma.chat.create({
+    data: { kind: SAVED_KIND, keyGen: 0, members: { create: [{ userId, role: "owner" }] } },
+  });
+  const again = await findSavedChat(userId);
+  const keep = again[0] || chat.id;
+  if (keep !== chat.id) {
+    const n = await prisma.chatMessage.count({ where: { chatId: chat.id } });
+    if (n === 0) await prisma.chat.delete({ where: { id: chat.id } }).catch(() => {});
+    return { id: keep, existing: true };
+  }
+  return { id: chat.id, existing: false };
 }
 
 export async function findOrCreateDirect(a: string, b: string) {

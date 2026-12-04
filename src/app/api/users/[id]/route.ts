@@ -4,6 +4,7 @@ import { userCan } from "@/lib/types";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, randomTempPassword } from "@/lib/password";
 import { audit } from "@/lib/audit";
+import { revokeCanvasAccessSoon } from "@/lib/canvas-revoke";
 import { canAssignRole, canEditUser } from "@/lib/role-guard";
 import { storeSecret } from "@/lib/secret";
 import { inferGender, parseGender } from "@/lib/gender";
@@ -78,6 +79,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   }
   await audit({ userId: session.user.id, action: "user.update", entity: "user", entityId: id });
+  // Холст: смена роли/статуса → сайдкар переоценит доступ к открытым дизайн-файлам.
+  if (data.roleId !== undefined || data.status !== undefined) revokeCanvasAccessSoon({ userId: id });
   const { syncOfficialChats } = await import("@/lib/chat-official");
   await syncOfficialChats(true);
   return NextResponse.json({ ok: true });
@@ -98,6 +101,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   await prisma.session.deleteMany({ where: { userId: id } });
   await forgetTrustedDevices(id);
   await audit({ userId: session.user.id, action: "user.delete", entity: "user", entityId: id });
+  revokeCanvasAccessSoon({ userId: id }); // увольнение (dismissed) → закрыть WS-сессии холста
   const { syncOfficialChats } = await import("@/lib/chat-official");
   await syncOfficialChats(true);
   return NextResponse.json({ ok: true });

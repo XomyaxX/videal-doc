@@ -1,0 +1,632 @@
+{
+  "format": "videal-canvas/fonts@1",
+  "fallback": "DejaVu Sans",
+  "families": [
+    {
+      "family": "Inter",
+      "dir": "Inter",
+      "version": "4.1",
+      "source": "https://github.com/rsms/inter/releases/tag/v4.1 (Inter-4.1.zip: extras/ttf, web/*.woff2)",
+      "released": "2024-11-16",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt",
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "italic": true
+    },
+    {
+      "family": "Roboto",
+      "dir": "Roboto",
+      "version": "3.016",
+      "source": "https://github.com/googlefonts/roboto-3-classic/releases/tag/v3.016 (Roboto_v3.016.zip: web/static — официальная веб-сборка: латиница, кириллица, греческий)",
+      "released": "2026-06-17",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Roboto/OFL.txt",
+      "weights": [
+        400,
+        500,
+        700
+      ],
+      "italic": false
+    },
+    {
+      "family": "PT Sans",
+      "dir": "PT_Sans",
+      "version": "2.003W",
+      "source": "ParaType через официальный репозиторий Google Fonts: https://github.com/google/fonts/tree/468fc9162a8de64e4aa49a289b0ddcfc94ba072b/ofl/ptsans",
+      "released": "2010-09-21 (ParaType), коммит google/fonts 2026-10-23",
+      "license": "OFL-1.1 (RFN: «PT Sans», «ParaType»)",
+      "licenseFile": "licenses/PT_Sans/OFL.txt",
+      "weights": [
+        400,
+        700
+      ],
+      "italic": true
+    },
+    {
+      "family": "PT Serif",
+      "dir": "PT_Serif",
+      "version": "1.000W",
+      "source": "ParaType через официальный репозиторий Google Fonts: https://github.com/google/fonts/tree/f0f048639276f7abf542bc3956cc3672ef114e17/ofl/ptserif",
+      "released": "2010 (ParaType), коммит google/fonts 2026-10-23",
+      "license": "OFL-1.1 (RFN: «PT Sans», «PT Serif», «ParaType»)",
+      "licenseFile": "licenses/PT_Serif/OFL.txt",
+      "weights": [
+        400,
+        700
+      ],
+      "italic": true
+    },
+    {
+      "family": "Montserrat",
+      "dir": "Montserrat",
+      "version": "7.222",
+      "source": "https://github.com/JulietaUla/Montserrat/releases/tag/v7.222 (fonts/ttf, fonts/webfonts)",
+      "released": "2021-08-11",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Montserrat/OFL.txt",
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "italic": false
+    },
+    {
+      "family": "DejaVu Sans",
+      "dir": "DejaVu_Sans",
+      "version": "2.37",
+      "source": "https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37 (как есть, те же файлы, что src/fonts CRM)",
+      "released": "2016-06-17",
+      "license": "Bitstream Vera + Arev (свободная, коммерческое использование разрешено; изменения DejaVu — public domain)",
+      "licenseFile": "licenses/DejaVu_Sans/LICENSE.txt",
+      "weights": [
+        400,
+        700
+      ],
+      "italic": false
+    }
+  ],
+  "fonts": [
+    {
+      "family": "Inter",
+      "weight": 400,
+      "style": "normal",
+      "ttf": "ttf/Inter/Inter-Regular.ttf",
+      "woff2": "woff2/Inter/Inter-Regular.woff2",
+      "sha256": {
+        "ttf": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+        "woff2": "e06f6b1bc553aaea4e4668023ed0ab0a147129c3107f511bc7d03d361b0ae085"
+      },
+      "bytes": {
+        "ttf": 411640,
+        "woff2": 111268
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-Regular",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2852,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "weight": 400,
+      "style": "italic",
+      "ttf": "ttf/Inter/Inter-Italic.ttf",
+      "woff2": "woff2/Inter/Inter-Italic.woff2",
+      "sha256": {
+        "ttf": "bbc051dd204b5019a1aa0bc0ae2aa8a05ab13e7a3f979fa357631dc7feb6833a",
+        "woff2": "2d078cb3bc8f934740d53b39dd23b0678f2f97477e49ec785dd9d8acd8b96bfc"
+      },
+      "bytes": {
+        "ttf": 417388,
+        "woff2": 117700
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-Italic",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2816,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "weight": 500,
+      "style": "normal",
+      "ttf": "ttf/Inter/Inter-Medium.ttf",
+      "woff2": "woff2/Inter/Inter-Medium.woff2",
+      "sha256": {
+        "ttf": "97ad806f526e41546d46365bb3a393145f75b7b1568913db74549ad8b8dba872",
+        "woff2": "0ff3e94614e1493eb556314fd247ae6c4a85a7783b4cc86be539940cf83f2a48"
+      },
+      "bytes": {
+        "ttf": 417300,
+        "woff2": 114348
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-Medium",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2852,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "weight": 500,
+      "style": "italic",
+      "ttf": "ttf/Inter/Inter-MediumItalic.ttf",
+      "woff2": "woff2/Inter/Inter-MediumItalic.woff2",
+      "sha256": {
+        "ttf": "51c2c8d7c36f7c26e6e2678b5c3069b329bde9a081154553b0f5bc2d4fc14075",
+        "woff2": "1b0df503de488a92082a8c5d72ddc4c0229183ceb645ae1c25c2d0d63778517c"
+      },
+      "bytes": {
+        "ttf": 423452,
+        "woff2": 120784
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-MediumItalic",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2816,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "weight": 600,
+      "style": "normal",
+      "ttf": "ttf/Inter/Inter-SemiBold.ttf",
+      "woff2": "woff2/Inter/Inter-SemiBold.woff2",
+      "sha256": {
+        "ttf": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3",
+        "woff2": "5cb7103e4e605989afebc03d989c79201e54b21b5183db33981f70db9178a301"
+      },
+      "bytes": {
+        "ttf": 419744,
+        "woff2": 114812
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-SemiBold",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2852,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "weight": 600,
+      "style": "italic",
+      "ttf": "ttf/Inter/Inter-SemiBoldItalic.ttf",
+      "woff2": "woff2/Inter/Inter-SemiBoldItalic.woff2",
+      "sha256": {
+        "ttf": "eff2930c3d3b35d3fcf5f76252b6baef4c3e907d9d2fde1d16cf5d417f8deef4",
+        "woff2": "5e2a2bc3b5b9af0644f005693b10499dab18065d6aedbf46c8b74ccede27daeb"
+      },
+      "bytes": {
+        "ttf": 423976,
+        "woff2": 121416
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-SemiBoldItalic",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2816,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "weight": 700,
+      "style": "normal",
+      "ttf": "ttf/Inter/Inter-Bold.ttf",
+      "woff2": "woff2/Inter/Inter-Bold.woff2",
+      "sha256": {
+        "ttf": "288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f",
+        "woff2": "fa888127b6da015b65569f0351f3b5c391ad928904951f1c20e9f8462a8d95ea"
+      },
+      "bytes": {
+        "ttf": 420428,
+        "woff2": 114840
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-Bold",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2852,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Inter",
+      "weight": 700,
+      "style": "italic",
+      "ttf": "ttf/Inter/Inter-BoldItalic.ttf",
+      "woff2": "woff2/Inter/Inter-BoldItalic.woff2",
+      "sha256": {
+        "ttf": "948405a16cdc62701da5f4005ed068ca5f4d27061d98f7974ccfc37831d9581d",
+        "woff2": "4a10532d76c90c4597c0ad4bfc9284600e597d3012dd1ec16c1d44e0ad0058ab"
+      },
+      "bytes": {
+        "ttf": 425296,
+        "woff2": 121500
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Inter-BoldItalic",
+      "fontVersion": "Version 4.001;git-9221beed3",
+      "glyphs": 2816,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Inter/OFL.txt"
+    },
+    {
+      "family": "Roboto",
+      "weight": 400,
+      "style": "normal",
+      "ttf": "ttf/Roboto/Roboto-Regular.ttf",
+      "woff2": "woff2/Roboto/Roboto-Regular.woff2",
+      "sha256": {
+        "ttf": "a6ec0ffaad7339c18c90c6a9728465e9003ae725a8769401af356a8afe523690",
+        "woff2": "5240561b60763daa0ae031eee34e8889aaa959f9e6efb9b0786d88614aec4d2c"
+      },
+      "bytes": {
+        "ttf": 157216,
+        "woff2": 68996
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "Roboto-Regular",
+      "fontVersion": "Version 3.016; 2026",
+      "glyphs": 927,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Roboto/OFL.txt"
+    },
+    {
+      "family": "Roboto",
+      "weight": 500,
+      "style": "normal",
+      "ttf": "ttf/Roboto/Roboto-Medium.ttf",
+      "woff2": "woff2/Roboto/Roboto-Medium.woff2",
+      "sha256": {
+        "ttf": "71f5e045584ffccfe28e89abc8b4d91841c824c9c9a8379009ef6711f22b462d",
+        "woff2": "51c401e70fe450fc36f273f9925e5998ffb208c8710de42805d2c584c957d63a"
+      },
+      "bytes": {
+        "ttf": 157400,
+        "woff2": 70804
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "Roboto-Medium",
+      "fontVersion": "Version 3.016; 2026",
+      "glyphs": 927,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Roboto/OFL.txt"
+    },
+    {
+      "family": "Roboto",
+      "weight": 700,
+      "style": "normal",
+      "ttf": "ttf/Roboto/Roboto-Bold.ttf",
+      "woff2": "woff2/Roboto/Roboto-Bold.woff2",
+      "sha256": {
+        "ttf": "07ee011e62fd0dd0639f730fe20f6a49e325ecc1110134fadfb0062acdee3772",
+        "woff2": "aa3ea096eb27cbab0df30b67f85e6b65bc99071e3d64c1a16dbcd1837c37b07f"
+      },
+      "bytes": {
+        "ttf": 157956,
+        "woff2": 70860
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "Roboto-Bold",
+      "fontVersion": "Version 3.016; 2026",
+      "glyphs": 927,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Roboto/OFL.txt"
+    },
+    {
+      "family": "PT Sans",
+      "weight": 400,
+      "style": "normal",
+      "ttf": "ttf/PT_Sans/PT_Sans-Web-Regular.ttf",
+      "woff2": "woff2/PT_Sans/PT_Sans-Web-Regular.woff2",
+      "sha256": {
+        "ttf": "9cc831490532009bae2b3ce0d39c62adfc889060beb421593bfd9d2396d0f10a",
+        "woff2": "39a0e43efc7d04d7ce3624c63e8c044e7cd3e1c489a56cc88fbf0dc270efc619"
+      },
+      "bytes": {
+        "ttf": 442960,
+        "woff2": 132192
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSans-Regular",
+      "fontVersion": "Version 2.003W OFL",
+      "glyphs": 717,
+      "license": "OFL-1.1 (RFN: «PT Sans», «ParaType»)",
+      "licenseFile": "licenses/PT_Sans/OFL.txt"
+    },
+    {
+      "family": "PT Sans",
+      "weight": 400,
+      "style": "italic",
+      "ttf": "ttf/PT_Sans/PT_Sans-Web-Italic.ttf",
+      "woff2": "woff2/PT_Sans/PT_Sans-Web-Italic.woff2",
+      "sha256": {
+        "ttf": "5a90fe2d0cd798700935240580bdcc12c0ffc9102c0c7163b3418e13bc21debd",
+        "woff2": "e5d13659a9328f7c8d8847568358446b98c96a54fd4e2598d7df43bfa4ef78a1"
+      },
+      "bytes": {
+        "ttf": 436452,
+        "woff2": 126332
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSans-Italic",
+      "fontVersion": "Version 2.003W OFL",
+      "glyphs": 717,
+      "license": "OFL-1.1 (RFN: «PT Sans», «ParaType»)",
+      "licenseFile": "licenses/PT_Sans/OFL.txt"
+    },
+    {
+      "family": "PT Sans",
+      "weight": 700,
+      "style": "normal",
+      "ttf": "ttf/PT_Sans/PT_Sans-Web-Bold.ttf",
+      "woff2": "woff2/PT_Sans/PT_Sans-Web-Bold.woff2",
+      "sha256": {
+        "ttf": "3128bd5ecf01816e59a23d54c57a7a6b14615b07db53ff277c77376010265b05",
+        "woff2": "42c146434fc864334177a92fe03dafe012acd8d608cdc1bc1ad128bef600f572"
+      },
+      "bytes": {
+        "ttf": 470240,
+        "woff2": 136892
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSans-Bold",
+      "fontVersion": "Version 2.003W OFL",
+      "glyphs": 717,
+      "license": "OFL-1.1 (RFN: «PT Sans», «ParaType»)",
+      "licenseFile": "licenses/PT_Sans/OFL.txt"
+    },
+    {
+      "family": "PT Sans",
+      "weight": 700,
+      "style": "italic",
+      "ttf": "ttf/PT_Sans/PT_Sans-Web-BoldItalic.ttf",
+      "woff2": "woff2/PT_Sans/PT_Sans-Web-BoldItalic.woff2",
+      "sha256": {
+        "ttf": "81ac221cdd02bccfa679c74adb122478e9d092e65a722e31ca11469961483785",
+        "woff2": "9c919ff92696b8d4fd9770437f754ce705b2018efcd109096f3a7d6ab17ca4d6"
+      },
+      "bytes": {
+        "ttf": 375204,
+        "woff2": 103416
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSans-BoldItalic",
+      "fontVersion": "Version 2.003W OFL",
+      "glyphs": 717,
+      "license": "OFL-1.1 (RFN: «PT Sans», «ParaType»)",
+      "licenseFile": "licenses/PT_Sans/OFL.txt"
+    },
+    {
+      "family": "PT Serif",
+      "weight": 400,
+      "style": "normal",
+      "ttf": "ttf/PT_Serif/PT_Serif-Web-Regular.ttf",
+      "woff2": "woff2/PT_Serif/PT_Serif-Web-Regular.woff2",
+      "sha256": {
+        "ttf": "a4951fade06ff8f09b7673aa81ffb65a8cd409e24d3289a6dc670bc4dda2557a",
+        "woff2": "fa58f4524d1a937117a119f1d2a71974e82d2d5632c3034fe479fd81cca39133"
+      },
+      "bytes": {
+        "ttf": 359048,
+        "woff2": 102608
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSerif-Regular",
+      "fontVersion": "Version 1.000W OFL",
+      "glyphs": 717,
+      "license": "OFL-1.1 (RFN: «PT Sans», «PT Serif», «ParaType»)",
+      "licenseFile": "licenses/PT_Serif/OFL.txt"
+    },
+    {
+      "family": "PT Serif",
+      "weight": 400,
+      "style": "italic",
+      "ttf": "ttf/PT_Serif/PT_Serif-Web-Italic.ttf",
+      "woff2": "woff2/PT_Serif/PT_Serif-Web-Italic.woff2",
+      "sha256": {
+        "ttf": "f57e95ff9dc85691a3b2e193f2028db36f6663939a46c0fc4f286d618b80b7ce",
+        "woff2": "8e3cad367eb1a9205fd9bed8438af210dd9d2152af606ddc547e86ded49627c6"
+      },
+      "bytes": {
+        "ttf": 375356,
+        "woff2": 109632
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSerif-Italic",
+      "fontVersion": "Version 1.000W OFL",
+      "glyphs": 720,
+      "license": "OFL-1.1 (RFN: «PT Sans», «PT Serif», «ParaType»)",
+      "licenseFile": "licenses/PT_Serif/OFL.txt"
+    },
+    {
+      "family": "PT Serif",
+      "weight": 700,
+      "style": "normal",
+      "ttf": "ttf/PT_Serif/PT_Serif-Web-Bold.ttf",
+      "woff2": "woff2/PT_Serif/PT_Serif-Web-Bold.woff2",
+      "sha256": {
+        "ttf": "038ba7336bd7ea14f12ad155bed51a4345cac5153275d521dec3ba04021c526e",
+        "woff2": "91af5739ac34b3b69ff34ad92bc46c5115933014b722e4b0208ca15f2ec0d644"
+      },
+      "bytes": {
+        "ttf": 339996,
+        "woff2": 91824
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSerif-Bold",
+      "fontVersion": "Version 1.000W OFL",
+      "glyphs": 723,
+      "license": "OFL-1.1 (RFN: «PT Sans», «PT Serif», «ParaType»)",
+      "licenseFile": "licenses/PT_Serif/OFL.txt"
+    },
+    {
+      "family": "PT Serif",
+      "weight": 700,
+      "style": "italic",
+      "ttf": "ttf/PT_Serif/PT_Serif-Web-BoldItalic.ttf",
+      "woff2": "woff2/PT_Serif/PT_Serif-Web-BoldItalic.woff2",
+      "sha256": {
+        "ttf": "f003788ba08981eb0988b3557a6f224a53dab49c20e283e8b74d5af3c466f8be",
+        "woff2": "52a8c66ce940ea145c2c4dcef868fe6a21b0915e3b40ddbc2f3e84399780c1c0"
+      },
+      "bytes": {
+        "ttf": 337580,
+        "woff2": 91032
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "PTSerif-BoldItalic",
+      "fontVersion": "Version 1.000W OFL",
+      "glyphs": 723,
+      "license": "OFL-1.1 (RFN: «PT Sans», «PT Serif», «ParaType»)",
+      "licenseFile": "licenses/PT_Serif/OFL.txt"
+    },
+    {
+      "family": "Montserrat",
+      "weight": 400,
+      "style": "normal",
+      "ttf": "ttf/Montserrat/Montserrat-Regular.ttf",
+      "woff2": "woff2/Montserrat/Montserrat-Regular.woff2",
+      "sha256": {
+        "ttf": "6eabd0fb8e3066b6155bac338ef5a6c35b9963ab3f39be7c67edc4a99d870699",
+        "woff2": "c2b2cb00987bfe82494d234b5de4a36d217d20536e37e1b98423cc64efefca43"
+      },
+      "bytes": {
+        "ttf": 280388,
+        "woff2": 86900
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Montserrat-Regular",
+      "fontVersion": "Version 7.222",
+      "glyphs": 970,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Montserrat/OFL.txt"
+    },
+    {
+      "family": "Montserrat",
+      "weight": 500,
+      "style": "normal",
+      "ttf": "ttf/Montserrat/Montserrat-Medium.ttf",
+      "woff2": "woff2/Montserrat/Montserrat-Medium.woff2",
+      "sha256": {
+        "ttf": "7ce96811837174f00c087b73332aed3f04a19069248ab46213d9ea05ff879cbc",
+        "woff2": "f8c1310c6b5351bef1ed7a6d0ff52aba46264a4c42f5346e1d0a1fe6e189e1c4"
+      },
+      "bytes": {
+        "ttf": 279968,
+        "woff2": 87040
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Montserrat-Medium",
+      "fontVersion": "Version 7.222",
+      "glyphs": 970,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Montserrat/OFL.txt"
+    },
+    {
+      "family": "Montserrat",
+      "weight": 600,
+      "style": "normal",
+      "ttf": "ttf/Montserrat/Montserrat-SemiBold.ttf",
+      "woff2": "woff2/Montserrat/Montserrat-SemiBold.woff2",
+      "sha256": {
+        "ttf": "49fbfce003ad1692d7c9a6502791577088c12c50088d4caa27dbbfe540ad9d13",
+        "woff2": "12e1a9890320276b7c7c6fe95ccf06b7619ded7644e5decc56ff2c7449145301"
+      },
+      "bytes": {
+        "ttf": 279648,
+        "woff2": 86544
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Montserrat-SemiBold",
+      "fontVersion": "Version 7.222",
+      "glyphs": 970,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Montserrat/OFL.txt"
+    },
+    {
+      "family": "Montserrat",
+      "weight": 700,
+      "style": "normal",
+      "ttf": "ttf/Montserrat/Montserrat-Bold.ttf",
+      "woff2": "woff2/Montserrat/Montserrat-Bold.woff2",
+      "sha256": {
+        "ttf": "4e6d93bc38122c371acb8dc0dbefbf2649c235191e1be136bb5720546d719808",
+        "woff2": "294653dc1466dcda027c8ff4d80f7bc8fb074fc0daacab9afde68c1f7646bb1d"
+      },
+      "bytes": {
+        "ttf": 280640,
+        "woff2": 86804
+      },
+      "woff2Origin": "official",
+      "postscriptName": "Montserrat-Bold",
+      "fontVersion": "Version 7.222",
+      "glyphs": 970,
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/Montserrat/OFL.txt"
+    },
+    {
+      "family": "DejaVu Sans",
+      "weight": 400,
+      "style": "normal",
+      "ttf": "ttf/DejaVu_Sans/DejaVuSans.ttf",
+      "woff2": "woff2/DejaVu_Sans/DejaVuSans.woff2",
+      "sha256": {
+        "ttf": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+        "woff2": "7c01007ae98f979700ece335071046091c467fdbacd884786232056839538881"
+      },
+      "bytes": {
+        "ttf": 757076,
+        "woff2": 257596
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "DejaVuSans",
+      "fontVersion": "Version 2.37",
+      "glyphs": 5918,
+      "license": "Bitstream Vera + Arev (свободная, коммерческое использование разрешено; изменения DejaVu — public domain)",
+      "licenseFile": "licenses/DejaVu_Sans/LICENSE.txt"
+    },
+    {
+      "family": "DejaVu Sans",
+      "weight": 700,
+      "style": "normal",
+      "ttf": "ttf/DejaVu_Sans/DejaVuSans-Bold.ttf",
+      "woff2": "woff2/DejaVu_Sans/DejaVuSans-Bold.woff2",
+      "sha256": {
+        "ttf": "e6476c1b80502924294eed40894c5b18e06c181444ca953e5334262df9c27724",
+        "woff2": "aeeeca513224d8b0056e2bb44b6786eee36426c0e37504505d0bf57f815c61ce"
+      },
+      "bytes": {
+        "ttf": 705684,
+        "woff2": 236808
+      },
+      "woff2Origin": "woff2-compressed-unmodified",
+      "postscriptName": "DejaVuSans-Bold",
+      "fontVersion": "Version 2.37",
+      "glyphs": 5898,
+      "license": "Bitstream Vera + Arev (свободная, коммерческое использование разрешено; изменения DejaVu — public domain)",
+      "licenseFile": "licenses/DejaVu_Sans/LICENSE.txt"
+    }
+  ],
+  "totals": {
+    "ttfBytes": 9552036,
+    "woff2Bytes": 2882948,
+    "files": 25
+  },
+  "budget": {
+    "ttfBytes": 12582912,
+    "woff2Bytes": 5242880
+  },
+  "phrase": "Съешь же ещё этих мягких французских булок"
+}

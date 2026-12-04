@@ -42,7 +42,7 @@ function FilePreview({ file }: { file: ChatFile }) {
     );
   }
   if (file.preview === "pdf") {
-    return <iframe title={file.originalName} src={file.fileUrl} className="mt-2 h-56 w-full rounded-lg bg-white" />;
+    return <iframe title={file.originalName} src={file.fileUrl} className="mt-2 h-56 w-full rounded-lg bg-card" />;
   }
   if (file.preview === "docx") {
     return <DocxPreview src={file.fileUrl} compact className="mt-2" />;
@@ -155,13 +155,13 @@ export function TeamChat({
     >
       {canWrite && over ? (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-gold bg-gold/15">
-          <p className="rounded-xl bg-white px-4 py-2 font-semibold text-navy">Отпустите, чтобы прикрепить</p>
+          <p className="rounded-xl bg-card px-4 py-2 font-semibold text-navy">Отпустите, чтобы прикрепить</p>
         </div>
       ) : null}
       <div className="min-h-0 flex-1 space-y-3 overflow-auto pr-1">
         {rows.length === 0 ? <p className="text-sm text-muted">{emptyText}</p> : null}
         {rows.map((m) => (
-          <div key={m.id} className={`rounded-xl px-3 py-2 ${m.authorId === me ? "bg-paper" : "bg-white border border-line"}`}>
+          <div key={m.id} className={`rounded-xl px-3 py-2 ${m.authorId === me ? "bg-paper" : "bg-card border border-line"}`}>
             <div className="flex justify-between gap-2 text-xs text-muted">
               <span className="font-semibold text-navy">{m.authorName}</span>
               <span>
@@ -197,7 +197,7 @@ export function TeamChat({
               if (!busy) e.currentTarget.form?.requestSubmit();
             }}
             placeholder={placeholder}
-            className="min-h-[72px] w-full rounded-xl border border-line bg-white px-3 py-2"
+            className="min-h-[72px] w-full rounded-xl border border-line bg-card px-3 py-2"
             onPaste={(e) => {
               const pasted = filesFromClipboard(e.clipboardData);
               if (!pasted.length) return;
@@ -209,7 +209,7 @@ export function TeamChat({
           <p className="text-xs text-muted">Enter — отправить, Shift+Enter — новая строка</p>
           <label
             className={`block cursor-pointer rounded-xl border border-dashed px-3 py-2 text-sm ${
-              over ? "border-gold bg-paper" : "border-line bg-white text-muted"
+              over ? "border-gold bg-paper" : "border-line bg-card text-muted"
             }`}
           >
             Перетащите файлы сюда или выберите — картинки, видео, PDF откроются в чате
