@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { JSDOM } from "jsdom";
+import zlib from "node:zlib";
 import type { VacationPerson } from "./types";
 
-test("перетаскивание в занятый день возвращает полоску и открывает окно", async () => {
+// jsdom тянет undici с zstd (zlib.createZstdDecompress, Node ≥ 22.15). На Node 20 (прод 51) тест пропускается, на Node 24 проходит.
+const NO_ZSTD = typeof (zlib as unknown as Record<string, unknown>).createZstdDecompress !== "function";
+
+test("перетаскивание в занятый день возвращает полоску и открывает окно", { skip: NO_ZSTD && "нужен Node ≥ 22.15 для jsdom" }, async () => {
+  const { JSDOM } = await import("jsdom");
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { pretendToBeVisual: true });
   const define = (key: string, value: unknown) => {
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
