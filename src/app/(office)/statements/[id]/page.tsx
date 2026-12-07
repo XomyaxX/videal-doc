@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Button, Card, PageHeader, Pill } from "@/components/ui";
-import { HR_STATUS, hrType, letterBody } from "@/lib/hrdocs";
+import { HR_STATUS, hrType, isAcceptedLeaveNotStarted, letterBody } from "@/lib/hrdocs";
 import { fullName } from "@/lib/names";
 import { fmtDate } from "@/lib/dates";
 import { StatementActions } from "./StatementActions";
@@ -88,6 +88,7 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
               status={row.status}
               isAuthor={row.authorId === user.id}
               isManager={row.managerId === user.id}
+              canWithdrawAccepted={isAcceptedLeaveNotStarted(row)}
             />
           </Card>
         </div>

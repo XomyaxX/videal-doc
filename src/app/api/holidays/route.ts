@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { refreshHolidays, holidaysBetween } from "@/lib/holidays";
 import { BUILTIN_HOLIDAYS } from "@/lib/holiday-days";
-import { parseHolidayBody } from "@/lib/holiday-input";
+import { parseHolidayBody, shortDayMinutesError } from "@/lib/holiday-input";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -45,10 +45,12 @@ export async function POST(req: NextRequest) {
   if (!YMD.test(ymd)) return NextResponse.json({ error: "Дата" }, { status: 400 });
   const data = parseHolidayBody(body);
   if (!data.title) return NextResponse.json({ error: "Название" }, { status: 400 });
+  const shortErr = shortDayMinutesError(data.kind, body.shortMinutes);
+  if (shortErr) return NextResponse.json({ error: shortErr }, { status: 400 });
   const ex = await prisma.holiday.findUnique({ where: { ymd } });
   if (ex && !ex.deletedAt) return NextResponse.json({ error: "На эту дату уже есть запись" }, { status: 409 });
   const row = ex
-    ? await prisma.holiday.update({ where: { ymd }, data: { kind: "federal", region: "RU", dayOff: true, greet: true, greetText: null, ...data, deletedAt: null } })
+    ? await prisma.holiday.update({ where: { ymd }, data: { kind: "federal", region: "RU", dayOff: true, greet: true, greetText: null, shortMinutes: 0, ...data, deletedAt: null } })
     : await prisma.holiday.create({ data: { ymd, title: String(data.title), ...data, createdById: session.user.id } });
   await audit({ userId: session.user.id, action: "holiday.create", entity: "Holiday", entityId: row.id, details: `${ymd} ${row.title}` });
   await refreshHolidays(true);

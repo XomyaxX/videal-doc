@@ -8,11 +8,14 @@ export function StatementActions({
   status,
   isAuthor,
   isManager,
+  canWithdrawAccepted = false,
 }: {
   id: string;
   status: string;
   isAuthor: boolean;
   isManager: boolean;
+  /** Согласованный отпуск, который ещё не начался: автор может отозвать. */
+  canWithdrawAccepted?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -62,6 +65,22 @@ export function StatementActions({
       ) : null}
       {isAuthor && status === "accepted" ? (
         <p className="text-sm">Согласовано. Распечатайте PDF, подпишите и передайте руководителю.</p>
+      ) : null}
+      {isAuthor && status === "accepted" && canWithdrawAccepted ? (
+        <>
+          <p className="text-sm text-muted">
+            Отпуск ещё не начался: заявление можно отозвать. Руководитель получит уведомление, табель пересчитается.
+          </p>
+          <Button
+            disabled={busy}
+            variant="secondary"
+            onClick={() => {
+              if (window.confirm("Отозвать согласованный отпуск? Руководитель получит уведомление.")) void act("withdraw");
+            }}
+          >
+            Отозвать отпуск
+          </Button>
+        </>
       ) : null}
       {isAuthor && status === "rejected" ? (
         <p className="text-sm text-muted">Руководитель отклонил заявление.</p>
