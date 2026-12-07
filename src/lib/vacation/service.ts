@@ -5,11 +5,12 @@ import { prisma } from "@/lib/prisma";
 import { suspendedUserIds } from "@/lib/suspension";
 import type { SessionUser } from "@/lib/types";
 import { canManageVacations, canReadSchedule, employeeMayEditStatus, preselectHired, redactViewForMember, STATUS_FLOW } from "./access";
+import { applyConfirmSoft } from "./agreed-early";
 import { approvalDeadline, isYmd } from "./dates";
 import { matchEmployeeName, type MatchPerson } from "./match";
 import { parseScheduleText, type ParsedRow } from "./parse";
 import { proposeSchedule } from "./propose";
-import { extendsVacation, hardAndSoft, priorUsedInWorkingYear, rightStartsOn, validatePeriods } from "./rules";
+import { extendsVacation, hardAndSoft, priorUsedInWorkingYear, validatePeriods } from "./rules";
 import type {
   BlackoutDraft,
   Candidate,
@@ -22,6 +23,8 @@ import type {
   VacationView,
   Violation,
 } from "./types";
+import { alreadyNotified, transitionMailKind } from "./notify-mail";
+import { sendVacationTransitionMails } from "./send-transition";
 
 export class VacationError extends Error {
   status: number;
@@ -152,6 +155,8 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
         hireYmd,
         allowance: 28 - priorUsed,
         priorUsed,
+        status: m.user.status,
+        deletedAt: m.user.deletedAt ? m.user.deletedAt.toISOString() : null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
@@ -311,7 +316,10 @@ export async function updateVacation(
     approvalDeadline?: string;
     approvedAt?: Date | null;
     approvedById?: string;
+    collectingNotifiedAt?: Date;
+    approvedNotifiedAt?: Date;
   } = {};
+  let mailKind: "collecting" | "approved" | null = null;
   if (body.status) {
     const next = asStatus(String(body.status));
     const prev = asStatus(current.status);
@@ -324,6 +332,13 @@ export async function updateVacation(
     if (prev === "approved" && next !== "approved") {
       data.approvedAt = null;
       data.approvedById = "";
+    }
+    // Письма только при реальном переходе кадровика; флаг в той же транзакции, повтор approved→review→approved не шлёт.
+    const kind = transitionMailKind(prev, next);
+    if (kind && !alreadyNotified(kind, current)) {
+      mailKind = kind;
+      if (kind === "collecting") data.collectingNotifiedAt = new Date();
+      else data.approvedNotifiedAt = new Date();
     }
   }
   if (body.concurrencyMode) data.concurrencyMode = asMode(body.concurrencyMode);
@@ -374,6 +389,10 @@ export async function updateVacation(
     });
   });
   await audit({ userId: actor.id, action: "vacation.update", entity: "VacationSchedule", entityId: id, details: JSON.stringify(data).slice(0, 500), ip });
+  if (mailKind) {
+    // Сбой SMTP не должен откатить смену статуса: доставка ловит ошибки сама.
+    void sendVacationTransitionMails({ scheduleId: id, year: current.year, kind: mailKind }).catch((e) => console.error("vacation.notify", e));
+  }
   return loadView(actor, id);
 }
 
@@ -414,10 +433,7 @@ export async function saveUserPeriods(
   let incoming = cleanIncoming(body.periods).map((p) => ({ ...p, userId, source: p.source || "manual" }));
   if (body.confirmSoft) {
     const person = view.people.find((p) => p.userId === userId);
-    if (person?.hireYmd) {
-      const right = rightStartsOn(person.hireYmd);
-      incoming = incoming.map((p) => (p.startYmd < right ? { ...p, agreedEarly: true } : p));
-    }
+    incoming = applyConfirmSoft(incoming, person?.hireYmd);
   }
   const nextAll = [...view.periods.filter((p) => p.userId !== userId), ...incoming];
   const violations = validatePeriods(

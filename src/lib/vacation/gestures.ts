@@ -81,6 +81,21 @@ export function applyGesture(periods: PeriodDraft[], periodId: string, gesture: 
   return { periods: periods.filter((p) => p.id !== other.id).map((p) => (p.id === periodId ? merged : p)) };
 }
 
+/** Добавить часть на ленту (в том числе на пустую строку) и склеить соседние. */
+export function addPeriodToUser(periods: PeriodDraft[], draft: PeriodDraft): PeriodDraft[] {
+  const startYmd = draft.startYmd <= draft.endYmd ? draft.startYmd : draft.endYmd;
+  const endYmd = draft.startYmd <= draft.endYmd ? draft.endYmd : draft.startYmd;
+  const added: PeriodDraft = {
+    ...draft,
+    startYmd,
+    endYmd,
+    id: draft.id || `new-${draft.userId}-${startYmd}-${endYmd}`,
+    source: draft.source || "manual",
+    agreedEarly: Boolean(draft.agreedEarly),
+  };
+  return collapseOwn([...periods, added], added.userId);
+}
+
 function collapseOwn(periods: PeriodDraft[], userId: string): PeriodDraft[] {
   const mine = periods.filter((p) => p.userId === userId).sort((a, b) => a.startYmd.localeCompare(b.startYmd));
   const rest = periods.filter((p) => p.userId !== userId);
