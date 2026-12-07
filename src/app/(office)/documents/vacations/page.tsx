@@ -5,6 +5,7 @@ import { canManageVacations, STATUS_LABEL } from "@/lib/vacation/access";
 import { fmtRu } from "@/lib/vacation/dates";
 import { listDeletedVacations, listVacations } from "@/lib/vacation/service";
 import { DeletedSchedules, ScheduleRowActions } from "./ScheduleDialogs";
+import { pluralRu } from "@/lib/plural-ru";
 
 export default async function VacationListPage() {
   const user = await requireUser();
@@ -28,7 +29,7 @@ export default async function VacationListPage() {
                 <Link href={`/documents/vacations/${row.id}`} className="min-w-0 flex-1">
                   <div className="font-serif text-xl text-navy">{row.title}</div>
                   <div className="mt-1 text-sm text-muted">
-                    {row.members} сотр. · {row.periods} частей · дедлайн {fmtRu(row.approvalDeadline)} · {row.concurrencyMode === "simultaneous" ? `до ${row.concurrencyLimit} одновременно` : `до ${row.concurrencyLimit} начал в месяце`}
+                    {row.members} сотр. · {row.periods} {pluralRu(row.periods, ["часть", "части", "частей"])} · дедлайн {fmtRu(row.approvalDeadline)} · {row.concurrencyMode === "simultaneous" ? `до ${row.concurrencyLimit} одновременно` : `до ${row.concurrencyLimit} начал в месяце`}
                   </div>
                 </Link>
                 <div className="flex flex-wrap items-center gap-2">
