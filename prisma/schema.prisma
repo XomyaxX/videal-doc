@@ -2524,10 +2524,8 @@ model PasswordResetRequest {
   @@index([userId, createdAt])
 }
 
-/// Графики студии: устойчивая ротация. Эпоха = очередь людей (JSON id) и день старта; новая эпоха
-/// создаётся при смене состава и стартует через 14 дней, график ближайших дней не пересчитывается.
 // График отпусков (раздел «Документы»). Аддитивно: чужие таблицы не меняются.
-// Праздники читаются из Holiday (dayOff = true удлиняет отпуск). shortMinutes в Holiday нет.
+// Праздники читаются из Holiday (dayOff = true удлиняет отпуск); Holiday.shortMinutes (сокращённые дни) на длину отпуска не влияет.
 model VacationSchedule {
   id               String   @id @default(cuid())
   year             Int
@@ -2604,6 +2602,8 @@ model VacationChange {
   @@index([scheduleId, createdAt])
 }
 
+/// Графики студии: устойчивая ротация. Эпоха = очередь людей (JSON id) и день старта; новая эпоха
+/// создаётся при смене состава и стартует через 14 дней, график ближайших дней не пересчитывается.
 model DutyEpoch {
   id        String   @id @default(cuid())
   kind      String
