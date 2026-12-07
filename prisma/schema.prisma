@@ -2538,9 +2538,12 @@ model VacationSchedule {
   createdBy        User     @relation("VacationScheduleAuthor", fields: [createdById], references: [id])
   approvedAt       DateTime?
   approvedById     String   @default("")
+  collectingNotifiedAt DateTime?
+  approvedNotifiedAt   DateTime?
   /// Мягкое удаление: график скрыт из списка и не участвует в норме года; части и журнал остаются для восстановления.
   deletedAt        DateTime?
   deletedById      String   @default("")
+
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
   members          VacationMember[]
