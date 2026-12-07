@@ -52,6 +52,9 @@ export default async function DocumentsPage({
         subtitle="Бумаги, которые вам прислали: ознакомиться, подписать, согласовать."
         actions={
           <span className="flex flex-wrap gap-2">
+            <Button href="/documents/vacations" variant="secondary">
+              График отпусков
+            </Button>
             <Button href="/archive" variant="secondary">
               Личный архив
             </Button>

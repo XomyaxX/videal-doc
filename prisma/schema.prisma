@@ -212,6 +212,10 @@ model User {
   betaAccessGranted   UserBetaAccess[]  @relation("BetaAccessGrantedBy")
   passwordResetTokens   PasswordResetToken[]
   passwordResetRequests PasswordResetRequest[]
+  vacationSchedulesAuthored VacationSchedule[] @relation("VacationScheduleAuthor")
+  vacationMemberships       VacationMember[]
+  vacationPeriods           VacationPeriod[]
+  vacationChanges           VacationChange[]   @relation("VacationChangeActor")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2518,6 +2522,84 @@ model PasswordResetRequest {
 
   @@index([ip, createdAt])
   @@index([userId, createdAt])
+}
+
+// График отпусков (раздел «Документы»). Аддитивно: чужие таблицы не меняются.
+// Праздники читаются из Holiday (dayOff = true удлиняет отпуск); Holiday.shortMinutes (сокращённые дни) на длину отпуска не влияет.
+model VacationSchedule {
+  id               String   @id @default(cuid())
+  year             Int
+  title            String
+  status           String   @default("draft")
+  concurrencyMode  String   @default("simultaneous")
+  concurrencyLimit Int      @default(2)
+  approvalDeadline String
+  createdById      String
+  createdBy        User     @relation("VacationScheduleAuthor", fields: [createdById], references: [id])
+  approvedAt       DateTime?
+  approvedById     String   @default("")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  members          VacationMember[]
+  periods          VacationPeriod[]
+  blackouts        VacationBlackout[]
+  changes          VacationChange[]
+
+  @@index([year])
+}
+
+model VacationMember {
+  scheduleId String
+  schedule   VacationSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, userId])
+  @@index([userId])
+}
+
+model VacationPeriod {
+  id          String           @id @default(cuid())
+  scheduleId  String
+  schedule    VacationSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startYmd    String
+  endYmd      String
+  agreedEarly Boolean          @default(false)
+  source      String           @default("manual")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([scheduleId, userId])
+  @@index([userId])
+}
+
+model VacationBlackout {
+  id         String           @id @default(cuid())
+  scheduleId String
+  schedule   VacationSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  title      String
+  reason     String           @default("")
+  startYmd   String
+  endYmd     String
+
+  @@index([scheduleId])
+}
+
+model VacationChange {
+  id           String           @id @default(cuid())
+  scheduleId   String
+  schedule     VacationSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  actorId      String
+  actor        User             @relation("VacationChangeActor", fields: [actorId], references: [id])
+  targetUserId String           @default("")
+  action       String
+  beforeJson   String           @default("")
+  afterJson    String           @default("")
+  createdAt    DateTime         @default(now())
+
+  @@index([scheduleId, createdAt])
 }
 
 /// Графики студии: устойчивая ротация. Эпоха = очередь людей (JSON id) и день старта; новая эпоха
