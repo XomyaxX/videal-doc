@@ -99,9 +99,51 @@ function collapseOwn(periods: PeriodDraft[], userId: string): PeriodDraft[] {
   return [...rest, ...folded];
 }
 
+/** Сдвиг мыши в пикселях → целые дни: округление к ближайшему дню (ширина дня может быть дробной). */
 export function snapDays(dx: number, dayWidth: number): number {
-  if (!dayWidth) return 0;
-  return Math.round(dx / dayWidth);
+  if (!(dayWidth > 0)) return 0;
+  const n = Math.round(dx / dayWidth);
+  return n === 0 ? 0 : n;
+}
+
+/** Масштаб ленты: весь год, квартал или месяц на ширину экрана. */
+export type GanttScale = "year" | "quarter" | "month";
+
+export const SCALE_LABEL: Record<GanttScale, string> = { year: "Год", quarter: "Квартал", month: "Месяц" };
+
+/** Сколько дней должно поместиться в ширину при масштабе: год — вся лента, квартал — 92, месяц — 31. */
+export function visibleDays(scale: GanttScale, totalDays: number): number {
+  if (totalDays <= 0) return 0;
+  if (scale === "quarter") return Math.min(totalDays, 92);
+  if (scale === "month") return Math.min(totalDays, 31);
+  return totalDays;
+}
+
+/**
+ * Ширина дня из ширины контейнера (ResizeObserver): доступные пиксели / видимые дни, дробная.
+ * 1 px запаса, чтобы сумма дробных ширин не дала горизонтальной прокрутки. Нет замера — fallback.
+ */
+export function dayWidthFor(availPx: number, totalDays: number, scale: GanttScale, fallback: number): number {
+  const visible = visibleDays(scale, totalDays);
+  if (!(availPx > 1) || visible <= 0) return fallback;
+  return (availPx - 1) / visible;
+}
+
+/** Номер дня ленты → левый край в пикселях. */
+export function dayToPx(index: number, dayWidth: number): number {
+  return index * dayWidth;
+}
+
+/** Пиксель от начала ленты → номер дня (день, в который попал курсор), в пределах ленты. */
+export function pxToDay(x: number, dayWidth: number, totalDays: number): number {
+  if (!(dayWidth > 0) || totalDays <= 0) return 0;
+  const i = Math.floor(x / dayWidth + 1e-9);
+  return Math.min(Math.max(i, 0), totalDays - 1);
+}
+
+/** Полоска с дня start по день end включительно: левый край и ширина в пикселях. */
+export function spanPx(startIndex: number, endIndex: number, dayWidth: number): { left: number; width: number } {
+  return { left: dayToPx(startIndex, dayWidth), width: (endIndex - startIndex + 1) * dayWidth };
 }
 
 export function midpoint(period: PeriodDraft): string {
