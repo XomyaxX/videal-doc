@@ -12,9 +12,9 @@ ALTER TABLE "VacationSchedule" ADD COLUMN "approvedNotifiedAt" DATETIME;
 UPDATE "VacationSchedule"
    SET "collectingNotifiedAt" = COALESCE("updatedAt", "createdAt")
  WHERE "collectingNotifiedAt" IS NULL
-   AND "status" IN ("collecting", "review", "approved");
+   AND "status" IN ('collecting', 'review', 'approved');
 
 UPDATE "VacationSchedule"
    SET "approvedNotifiedAt" = COALESCE("approvedAt", "updatedAt", "createdAt")
  WHERE "approvedNotifiedAt" IS NULL
-   AND "status" = "approved";
+   AND "status" = 'approved';
