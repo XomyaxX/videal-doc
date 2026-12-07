@@ -28,8 +28,10 @@ export function checkContentLength(raw: string | null): LimitResult {
 
 export function checkTextRows(text: string): LimitResult {
   if (Buffer.byteLength(text, "utf8") > IMPORT_MAX_BYTES) return fail(413, "Текст больше 2 МБ");
+  // Завершающий перевод строки не создаёт строку: 2000 строк + "\n" в конце — это 2000.
+  const body = text.replace(/\r?\n$/, "");
   let lines = 1;
-  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10 && ++lines > IMPORT_MAX_ROWS) break;
+  for (let i = 0; i < body.length; i++) if (body.charCodeAt(i) === 10 && ++lines > IMPORT_MAX_ROWS) break;
   if (lines > IMPORT_MAX_ROWS) return fail(413, `Больше ${IMPORT_MAX_ROWS} строк`);
   return ok;
 }
