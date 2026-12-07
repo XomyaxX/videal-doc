@@ -1,15 +1,30 @@
 import { addDays, addMonths, daysInclusive, eachDay, fmtRu, isYmd, monthIn, monthKey, scheduleEnd, yearStart } from "./dates";
-import { ANNUAL_VACATION_DAYS, type BlackoutDraft, type HolidayMark, type PeriodDraft, type PersonCtx, type Violation } from "./types";
+import { ANNUAL_VACATION_DAYS, type BlackoutDraft, type HolidayMark, type PeriodDraft, type PersonCtx, STATUTE_112_DATES, type Violation } from "./types";
 
+const STATUTE_112 = new Set(STATUTE_112_DATES);
+
+/**
+ * Ст. 120 ТК РФ: отпуск продлевают только нерабочие праздничные дни ст. 112.
+ * Нужно dayOff = true, дата (месяц-день) из списка ст. 112 и тип дня не «перенос»/«рабочий»/«сокращённый».
+ * Перенесённые выходные (kind = "transfer") — обычные календарные дни отпуска, даже при dayOff = true.
+ * Holiday в базе не меняется: табель по-прежнему видит перенос как выходной.
+ */
+export function extendsVacation(h: HolidayMark): boolean {
+  if (!h.dayOff) return false;
+  if (h.kind === "transfer" || h.kind === "workday_override" || h.kind === "short_day" || h.kind === "corporate") return false;
+  return STATUTE_112.has(h.ymd.slice(5));
+}
+
+/** Дни, которые не входят в дни отпуска и продлевают его (см. extendsVacation). */
 export function dayOffSet(holidays: HolidayMark[]): Set<string> {
   const set = new Set<string>();
-  for (const h of holidays) if (h.dayOff) set.add(h.ymd);
+  for (const h of holidays) if (extendsVacation(h)) set.add(h.ymd);
   return set;
 }
 
 export type PeriodMeasure = { vacationDays: number; holidayDays: number; calendarDays: number };
 
-/** Ст. 120: праздник с dayOff не входит в дни отпуска. Сокращённый день (dayOff false) входит. */
+/** Ст. 120: праздник ст. 112 не входит в дни отпуска. Перенесённый выходной и сокращённый день входят. */
 export function measurePeriod(start: string, end: string, holidays: HolidayMark[]): PeriodMeasure {
   if (!isYmd(start) || !isYmd(end) || start > end) return { vacationDays: 0, holidayDays: 0, calendarDays: 0 };
   const off = dayOffSet(holidays);

@@ -2,7 +2,34 @@ export type ConcurrencyMode = "simultaneous" | "month_start";
 export type VacationStatus = "draft" | "collecting" | "review" | "approved";
 export type PeriodSource = "manual" | "wish" | "proposed" | "import";
 
-export type HolidayMark = { ymd: string; title?: string; dayOff: boolean };
+/**
+ * День из справочника «Праздники». kind — тип дня из Holiday.kind
+ * (federal | transfer | regional | corporate | workday_override | short_day); может отсутствовать
+ * в фикстурах и тестах — тогда решает только список ст. 112.
+ */
+export type HolidayMark = { ymd: string; title?: string; dayOff: boolean; kind?: string };
+
+/**
+ * Нерабочие праздничные дни ст. 112 ТК РФ (месяц-день). Только они продлевают отпуск (ст. 120).
+ * Перенесённые выходные (Holiday.kind = "transfer": 22.02, 03.05, 10.05, 14.06, 05.11, 31.12.2027 и т. п.)
+ * в этот список не входят и считаются обычными календарными днями отпуска.
+ */
+export const STATUTE_112_DATES = [
+  "01-01",
+  "01-02",
+  "01-03",
+  "01-04",
+  "01-05",
+  "01-06",
+  "01-07",
+  "01-08",
+  "02-23",
+  "03-08",
+  "05-01",
+  "05-09",
+  "06-12",
+  "11-04",
+];
 
 export type PeriodDraft = {
   id?: string;
@@ -80,6 +107,8 @@ export type VacationView = {
   approvedAt: string | null;
   actorId: string;
   meCanManage: boolean;
+  /** Выгрузка Т-7 (xlsx) — тот же признак, что проверяет /api/vacations/[id]/xlsx (canManageVacations). */
+  meCanExport: boolean;
   meCanEditOwn: boolean;
   people: VacationPerson[];
   periods: (PeriodDraft & { id: string })[];

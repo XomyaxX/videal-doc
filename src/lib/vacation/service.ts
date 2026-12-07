@@ -9,7 +9,7 @@ import { approvalDeadline, isYmd } from "./dates";
 import { matchEmployeeName, type MatchPerson } from "./match";
 import { parseScheduleText, type ParsedRow } from "./parse";
 import { proposeSchedule } from "./propose";
-import { hardAndSoft, priorUsedInWorkingYear, rightStartsOn, validatePeriods } from "./rules";
+import { extendsVacation, hardAndSoft, priorUsedInWorkingYear, rightStartsOn, validatePeriods } from "./rules";
 import type {
   BlackoutDraft,
   Candidate,
@@ -103,15 +103,15 @@ async function holidaysFor(year: number): Promise<HolidayMark[]> {
   const rows = await prisma.holiday.findMany({
     where: { deletedAt: null, ymd: { gte: `${year}-01-01`, lte: `${year + 1}-01-31` } },
     orderBy: { ymd: "asc" },
-    select: { ymd: true, title: true, dayOff: true },
+    select: { ymd: true, title: true, dayOff: true, kind: true },
   });
-  return rows.map((r) => ({ ymd: r.ymd, title: r.title, dayOff: r.dayOff }));
+  return rows.map((r) => ({ ymd: r.ymd, title: r.title, dayOff: r.dayOff, kind: r.kind }));
 }
 
 function holidayWarning(year: number, holidays: HolidayMark[]): string | null {
-  const off = holidays.filter((h) => h.dayOff && h.ymd.startsWith(String(year)));
+  const off = holidays.filter((h) => extendsVacation(h) && h.ymd.startsWith(String(year)));
   if (off.length > 0) return null;
-  return `В справочнике праздников нет нерабочих дней ${year} года. Пока их не добавят в «Праздники», отпуск не продлевается. Сокращённые дни (если появятся с dayOff = false) на длину не влияют.`;
+  return `В справочнике праздников нет нерабочих дней ${year} года. Пока их не добавят в «Праздники», отпуск не продлевается. Сокращённые дни и перенесённые выходные на длину не влияют.`;
 }
 
 async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
@@ -168,6 +168,7 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
     approvedAt: row.approvedAt ? row.approvedAt.toISOString() : null,
     actorId: actor.id,
     meCanManage: manager && !actor.suspension?.readOnly,
+    meCanExport: manager,
     meCanEditOwn: !actor.suspension?.readOnly && (manager || (employeeMayEditStatus(status) && ids.includes(actor.id))),
     people,
     periods: row.periods.map((p) => ({
