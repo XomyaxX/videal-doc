@@ -8,7 +8,7 @@ type Person = { id: string; lastName: string; firstName: string; middleName: str
 type Dept = { id: string; name: string };
 type Overlay = { ymd: string; label: string; href: string; tone: "gold" | "ok" | "wait" | "navy" };
 
-type HolidayMark = { ymd: string; title: string; kind: string; dayOff: boolean };
+type HolidayMark = { ymd: string; title: string; kind: string; dayOff: boolean; shortMinutes?: number };
 
 type EventRow = {
   id: string;
@@ -396,7 +396,14 @@ export function CalendarBoard({
                             title={hol.title}
                             className={`truncate rounded px-1 text-[10px] font-medium ${holCorp ? "bg-gold/20 text-gold" : "bg-red-100 text-red-700"}`}
                           >
-                            🎉 {hol.dayOff ? "праздн." : hol.kind === "workday_override" ? "раб." : "корп."}
+                            {hol.kind === "short_day" ? "" : "🎉 "}
+                            {hol.dayOff
+                              ? "праздн."
+                              : hol.kind === "workday_override"
+                                ? (hol.shortMinutes ?? 0) > 0 ? "раб., сокр." : "раб."
+                                : hol.kind === "short_day"
+                                  ? "сокр."
+                                  : "корп."}
                           </span>
                         ) : null}
                       </div>

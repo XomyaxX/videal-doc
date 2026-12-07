@@ -93,7 +93,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
     const result = await withdrawHrRequest(
       prisma,
-      { id, managerId: row.managerId, number: row.number, title: row.title },
+      {
+        id,
+        managerId: row.managerId,
+        number: row.number,
+        title: row.title,
+        status: row.status,
+        type: row.type,
+        payloadJson: row.payloadJson,
+      },
       notify,
     );
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });

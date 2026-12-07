@@ -1883,6 +1883,8 @@ model Holiday {
   dayOff      Boolean   @default(true)
   greet       Boolean   @default(true)
   greetText   String?
+  /// Сокращение рабочего дня, минуты (предпраздничный день, ТК РФ ст. 95: 60). 0 — полный день. Учитывается только в рабочий день.
+  shortMinutes Int      @default(0)
   createdById String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt

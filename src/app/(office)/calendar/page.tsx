@@ -84,7 +84,7 @@ export default async function CalendarPage() {
   }
 
   await refreshHolidays();
-  const holidays = holidaysBetween(`${year - 1}-01-01`, `${year + 1}-12-31`).map((h) => ({ ymd: h.ymd, title: h.title, kind: h.kind, dayOff: h.dayOff }));
+  const holidays = holidaysBetween(`${year - 1}-01-01`, `${year + 1}-12-31`).map((h) => ({ ymd: h.ymd, title: h.title, kind: h.kind, dayOff: h.dayOff, shortMinutes: h.shortMinutes ?? 0 }));
 
   return (
     <div>
