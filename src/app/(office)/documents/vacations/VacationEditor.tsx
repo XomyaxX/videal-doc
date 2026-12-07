@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ErrorText, Pill } from "@/components/ui";
 import { STATUS_LABEL } from "@/lib/vacation/access";
@@ -93,7 +93,14 @@ export function VacationEditor({ initial }: { initial: VacationView }) {
         {view.meCanExport ? <Button href={`/api/vacations/${view.id}/xlsx`} variant="secondary">Скачать xlsx</Button> : null}
         <Button href={`/api/vacations/${view.id}/pdf`} variant="secondary">Скачать PDF</Button>
         <Button href={`/api/vacations/${view.id}/pdf?inline=1`} variant="ghost">Печать</Button>
+        {view.meCanExport && view.status === "approved" ? (
+          <>
+            <Button href={`/api/vacations/${view.id}/ack?format=pdf`} variant="secondary">Лист ознакомления PDF</Button>
+            <Button href={`/api/vacations/${view.id}/ack?format=docx`} variant="secondary">Лист ознакомления DOCX</Button>
+          </>
+        ) : null}
       </div>
+      {view.meCanManage && view.status === "approved" ? <Notice123Panel scheduleId={view.id} /> : null}
       {view.status === "approved" ? <p className="text-sm text-muted">График утверждён. Двигать полоски может только администратор или кадровик, каждое изменение пишется в журнал.</p> : null}
       <VacationGantt
         year={view.year}
@@ -348,6 +355,63 @@ function ImportDialog({ id, people, onClose, onSaved }: { id: string; people: Va
           <Button disabled={busy || !rows.length} onClick={() => void commit()}>Сохранить выбранных</Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+
+function Notice123Panel({ scheduleId }: { scheduleId: string }) {
+  const [items, setItems] = useState<{ periodId: string; name: string; position: string; startYmd: string; endYmd: string; vacationDays: number; notifyByYmd: string; startsInDays: number; overdue: boolean }[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/vacations/${scheduleId}/notices`)
+      .then(async (res) => {
+        const json = (await res.json().catch(() => ({}))) as { error?: string; items?: typeof items };
+        if (!live) return;
+        if (!res.ok) setError(json.error || "Не удалось загрузить список уведомлений");
+        else setItems(json.items || []);
+      })
+      .catch(() => {
+        if (live) setError("Не удалось загрузить список уведомлений");
+      });
+    return () => {
+      live = false;
+    };
+  }, [scheduleId]);
+  return (
+    <div className="rounded-xl border border-line bg-card px-4 py-3" data-testid="vac-notice123-list">
+      <h2 className="text-sm font-semibold text-navy">Кого уведомить в ближайшие 3 недели (ст. 123 ТК РФ)</h2>
+      <p className="mt-1 text-xs text-muted">Индивидуальное уведомление о начале отпуска под подпись, не позднее чем за две недели. Рассылки по расписанию нет — только печать.</p>
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {!error && items.length === 0 ? <p className="mt-2 text-sm text-muted">В ближайшие три недели начала отпусков нет.</p> : null}
+      {items.length ? (
+        <table className="mt-2 w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted">
+              <th className="py-1">Сотрудник</th>
+              <th className="py-1">Период</th>
+              <th className="py-1">Дней</th>
+              <th className="py-1">Уведомить до</th>
+              <th className="py-1">Печать</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((row) => (
+              <tr key={row.periodId} className="border-t border-line">
+                <td className="py-1">{row.name}</td>
+                <td className="py-1">{fmtRu(row.startYmd)} – {fmtRu(row.endYmd)}</td>
+                <td className="py-1">{row.vacationDays}</td>
+                <td className="py-1">{fmtRu(row.notifyByYmd)}{row.overdue ? " (срок прошёл)" : ""}</td>
+                <td className="py-1">
+                  <a className="mr-2 underline" href={`/api/vacations/${scheduleId}/notices/${row.periodId}?format=pdf`}>PDF</a>
+                  <a className="underline" href={`/api/vacations/${scheduleId}/notices/${row.periodId}?format=docx`}>DOCX</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function redactViewForMember(view: VacationView, actorId: string): Vacati
   return {
     ...view,
     people: view.people.map((p) =>
-      p.userId === actorId ? p : { ...p, personnelNumber: "", hireYmd: null, priorUsed: undefined },
+      p.userId === actorId ? p : { ...p, personnelNumber: "", hireYmd: null, priorUsed: undefined, status: undefined, deletedAt: undefined },
     ),
     changes: [],
   };

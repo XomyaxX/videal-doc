@@ -84,6 +84,9 @@ export type VacationPerson = PersonCtx & {
   lastName: string;
   firstName: string;
   middleName: string;
+  /** Только кадровику: active / dismissed. Участнику не отдаётся. */
+  status?: string;
+  deletedAt?: string | null;
 };
 
 export type VacationChangeView = {
