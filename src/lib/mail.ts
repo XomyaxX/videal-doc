@@ -293,6 +293,10 @@ export async function sendMail(opts: {
     html: opts.html,
     fromUserId: opts.fromUserId,
   });
+  // Стендовый флаг: имитация сбоя SMTP после перехвата. Без MAIL_INTERCEPT_DIR не действует — на проде безвреден.
+  if ((process.env.MAIL_SMTP_FAIL || "").trim() === "1" && (process.env.MAIL_INTERCEPT_DIR || "").trim()) {
+    return { ok: false, error: "MAIL_SMTP_FAIL" };
+  }
   if (intercepted) return intercepted;
   const acc = await resolveSmtp(opts.fromUserId);
   if (!acc) {

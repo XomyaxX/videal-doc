@@ -100,3 +100,17 @@ export async function renderCanvasYjsPdf(
   const { pdf, warning } = await exportDesignPdf(fileId, target);
   return { pdf: Buffer.from(pdf), warning };
 }
+
+export async function renderVacationAckPdf(sheet: import("@/lib/vacation/ack-data").AckSheet): Promise<Buffer> {
+  const { VacationAckDocument } = await import("@/lib/vacation/ack-pdf");
+  const element = createElement(VacationAckDocument, { sheet }) as never;
+  const buf = await renderToBuffer(element);
+  return Buffer.from(buf);
+}
+
+export async function renderVacationNotice123Pdf(doc: import("@/lib/vacation/notice-123").Notice123Doc): Promise<Buffer> {
+  const { VacationNotice123Document } = await import("@/lib/vacation/notice-123-pdf");
+  const element = createElement(VacationNotice123Document, { doc }) as never;
+  const buf = await renderToBuffer(element);
+  return Buffer.from(buf);
+}

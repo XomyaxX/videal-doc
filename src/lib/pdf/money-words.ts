@@ -1,3 +1,4 @@
+import { pluralRu } from "@/lib/plural-ru";
 const ONES_M = ["", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"];
 const TEENS = [
   "десять",
@@ -55,13 +56,7 @@ function triad(n: number, female: boolean): string {
   return parts.join(" ");
 }
 
-function plural(n: number, forms: [string, string, string]) {
-  const n10 = n % 10;
-  const n100 = n % 100;
-  if (n10 === 1 && n100 !== 11) return forms[0];
-  if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1];
-  return forms[2];
-}
+const plural = pluralRu;
 
 export function rublesDigits(kopecks: number): string {
   const { rub, kop } = splitRubKop(kopecks);

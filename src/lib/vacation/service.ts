@@ -14,6 +14,7 @@ import {
   scheduleDeleteCheck,
   STATUS_FLOW,
 } from "./access";
+import { applyConfirmSoft } from "./agreed-early";
 import { approvalDeadline, isYmd, scheduleEnd, yearStart } from "./dates";
 import { matchEmployeeName, type MatchPerson } from "./match";
 import { parseScheduleText, type ParsedRow } from "./parse";
@@ -25,7 +26,6 @@ import {
   hardAndSoft,
   isPureRemoval,
   priorUsedInWorkingYear,
-  rightStartsOn,
   validatePeriods,
 } from "./rules";
 import type {
@@ -40,6 +40,8 @@ import type {
   VacationView,
   Violation,
 } from "./types";
+import { alreadyNotified, transitionMailKind } from "./notify-mail";
+import { sendVacationTransitionMails } from "./send-transition";
 
 export class VacationError extends Error {
   status: number;
@@ -176,6 +178,8 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
         hireYmd,
         allowance: allowanceFromPrior(priorUsed),
         priorUsed,
+        status: m.user.status,
+        deletedAt: m.user.deletedAt ? m.user.deletedAt.toISOString() : null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
@@ -342,7 +346,11 @@ export async function updateVacation(
     approvalDeadline?: string;
     approvedAt?: Date | null;
     approvedById?: string;
+    collectingNotifiedAt?: Date;
+    approvedNotifiedAt?: Date;
   } = {};
+  let mailKind: "collecting" | "approved" | null = null;
+  let expectedStatus: string | null = null;
   if (body.year != null && Number(body.year) !== current.year) {
     const year = Number(body.year);
     if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new VacationError(400, "Укажите год");
@@ -365,6 +373,7 @@ export async function updateVacation(
   if (body.status) {
     const next = asStatus(String(body.status));
     const prev = asStatus(current.status);
+    expectedStatus = prev;
     if (!STATUS_FLOW[prev].includes(next)) throw new VacationError(400, "Такой переход статуса не предусмотрен");
     data.status = next;
     if (next === "approved") {
@@ -374,6 +383,13 @@ export async function updateVacation(
     if (prev === "approved" && next !== "approved") {
       data.approvedAt = null;
       data.approvedById = "";
+    }
+    // Письма только при реальном переходе кадровика; флаг в той же транзакции, повтор approved→review→approved не шлёт.
+    const kind = transitionMailKind(prev, next);
+    if (kind && !alreadyNotified(kind, current)) {
+      mailKind = kind;
+      if (kind === "collecting") data.collectingNotifiedAt = new Date();
+      else data.approvedNotifiedAt = new Date();
     }
   }
   if (body.concurrencyMode) data.concurrencyMode = asMode(body.concurrencyMode);
@@ -397,7 +413,21 @@ export async function updateVacation(
     }
   }
   await prisma.$transaction(async (tx) => {
-    await tx.vacationSchedule.update({ where: { id }, data });
+    if (expectedStatus != null) {
+      const where: {
+        id: string;
+        deletedAt: null;
+        status: string;
+        collectingNotifiedAt?: null;
+        approvedNotifiedAt?: null;
+      } = { id, deletedAt: null, status: expectedStatus };
+      if (mailKind === "collecting") where.collectingNotifiedAt = null;
+      if (mailKind === "approved") where.approvedNotifiedAt = null;
+      const claimed = await tx.vacationSchedule.updateMany({ where, data });
+      if (claimed.count !== 1) throw new VacationError(409, "График уже изменили, обновите страницу");
+    } else {
+      await tx.vacationSchedule.update({ where: { id }, data });
+    }
     if (userIds) {
       await tx.vacationMember.deleteMany({ where: { scheduleId: id, userId: { notIn: userIds } } });
       await tx.vacationPeriod.deleteMany({ where: { scheduleId: id, userId: { notIn: userIds } } });
@@ -431,6 +461,10 @@ export async function updateVacation(
     });
   });
   await audit({ userId: actor.id, action: "vacation.update", entity: "VacationSchedule", entityId: id, details: JSON.stringify(data).slice(0, 500), ip });
+  if (mailKind) {
+    // Сбой SMTP не должен откатить смену статуса: доставка ловит ошибки сама.
+    void sendVacationTransitionMails({ scheduleId: id, year: current.year, kind: mailKind }).catch((e) => console.error("vacation.notify", e));
+  }
   return loadView(actor, id);
 }
 
@@ -547,10 +581,7 @@ export async function saveUserPeriods(
   let incoming = cleanIncoming(body.periods).map((p) => ({ ...p, userId, source: p.source || "manual" }));
   if (body.confirmSoft) {
     const person = view.people.find((p) => p.userId === userId);
-    if (person?.hireYmd) {
-      const right = rightStartsOn(person.hireYmd);
-      incoming = incoming.map((p) => (p.startYmd < right ? { ...p, agreedEarly: true } : p));
-    }
+    incoming = applyConfirmSoft(incoming, person?.hireYmd);
   }
   const before = view.periods.filter((p) => p.userId === userId);
   // Удаление части не блокируется правилами: дней и людей в отпуске становится только меньше.

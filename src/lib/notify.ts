@@ -51,7 +51,7 @@ async function mailInboxCopy(opts: { userId: string } & NotifyPayload) {
   if (!res.ok) console.error(aho ? "mail.aho-notify" : "mail.leader-notify", res.error);
 }
 
-export async function notify(opts: { userId: string } & NotifyPayload) {
+export async function notify(opts: { userId: string; skipMail?: boolean } & NotifyPayload) {
   const urgency = parseUrgency(opts.urgency);
   const row = await prisma.notification.create({
     data: {
@@ -69,7 +69,9 @@ export async function notify(opts: { userId: string } & NotifyPayload) {
     urgency,
     id: row.id,
   }).catch((e) => console.error("push.notify", e));
-  void mailInboxCopy(opts).catch((e) => console.error("mail.inbox-notify", e));
+  if (!opts.skipMail) {
+    void mailInboxCopy(opts).catch((e) => console.error("mail.inbox-notify", e));
+  }
 }
 
 export async function notifyMany(userIds: string[], payload: NotifyPayload) {

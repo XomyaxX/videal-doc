@@ -6,6 +6,7 @@ import { Button, ErrorText, Field, Input } from "@/components/ui";
 import { STATUS_LABEL } from "@/lib/vacation/access";
 import { fmtRu } from "@/lib/vacation/dates";
 import type { ConcurrencyMode, VacationStatus } from "@/lib/vacation/types";
+import { pluralRu } from "@/lib/plural-ru";
 
 export type ScheduleSummary = {
   id: string;
@@ -144,7 +145,7 @@ export function DeleteScheduleDialog({ schedule, onClose, onDeleted }: { schedul
       <div className="mt-3 space-y-2 text-sm text-navy">
         <p className="font-semibold" data-testid="vac-delete-title">«{schedule.title}»</p>
         <p data-testid="vac-delete-counts">
-          {STATUS_LABEL[schedule.status]} · {schedule.members} сотр. · {schedule.periods} частей отпуска · дедлайн {fmtRu(schedule.approvalDeadline)}
+          {STATUS_LABEL[schedule.status]} · {schedule.members} сотр. · {schedule.periods} {pluralRu(schedule.periods, ["часть", "части", "частей"])} отпуска · дедлайн {fmtRu(schedule.approvalDeadline)}
         </p>
         <p className="text-muted">График исчезнет из списка и перестанет учитываться в норме года. Части и журнал сохраняются — кадровик может восстановить график внизу списка.</p>
         {approved && step === 2 ? (
@@ -233,7 +234,7 @@ export function DeletedSchedules({ rows }: { rows: { id: string; title: string; 
         {rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
             <span>
-              {r.title} · {STATUS_LABEL[r.status]} · {r.members} сотр. · {r.periods} частей
+              {r.title} · {STATUS_LABEL[r.status]} · {r.members} сотр. · {r.periods} {pluralRu(r.periods, ["часть", "части", "частей"])}
               {r.deletedAt ? ` · удалён ${new Date(r.deletedAt).toLocaleString("ru-RU", { timeZone: "Asia/Omsk" })}` : ""}
             </span>
             <Button variant="secondary" className="px-3 py-1.5 text-sm" disabled={busy === r.id} onClick={() => void restore(r.id)}>
