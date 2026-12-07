@@ -52,3 +52,18 @@ export function redactViewForMember(view: VacationView, actorId: string): Vacati
     changes: [],
   };
 }
+
+export type ScheduleDeleteCheck = { ok: true } | { ok: false; needsTitle: true; message: string };
+
+/**
+ * Удаление графика (мягкое, с копией частей в журнале). Черновик, сбор пожеланий и согласование — сразу после
+ * подтверждения в окне. Утверждённый — только если введено точное название графика (второе подтверждение).
+ */
+export function scheduleDeleteCheck(status: VacationStatus, title: string, confirmTitle: unknown): ScheduleDeleteCheck {
+  if (status !== "approved") return { ok: true };
+  const typed = typeof confirmTitle === "string" ? confirmTitle.trim() : "";
+  if (typed && typed === title.trim()) return { ok: true };
+  return { ok: false, needsTitle: true, message: `График утверждён. Чтобы удалить, введите точное название: «${title}»` };
+}
+
+export const SCHEDULE_TITLE_MAX = 200;

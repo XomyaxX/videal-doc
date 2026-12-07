@@ -4,12 +4,30 @@ import { fullName } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { suspendedUserIds } from "@/lib/suspension";
 import type { SessionUser } from "@/lib/types";
-import { canManageVacations, canReadSchedule, employeeMayEditStatus, preselectHired, redactViewForMember, STATUS_FLOW } from "./access";
-import { approvalDeadline, isYmd } from "./dates";
+import {
+  canManageVacations,
+  canReadSchedule,
+  employeeMayEditStatus,
+  preselectHired,
+  redactViewForMember,
+  SCHEDULE_TITLE_MAX,
+  scheduleDeleteCheck,
+  STATUS_FLOW,
+} from "./access";
+import { approvalDeadline, isYmd, scheduleEnd, yearStart } from "./dates";
 import { matchEmployeeName, type MatchPerson } from "./match";
 import { parseScheduleText, type ParsedRow } from "./parse";
 import { proposeSchedule } from "./propose";
-import { extendsVacation, hardAndSoft, priorUsedInWorkingYear, rightStartsOn, validatePeriods } from "./rules";
+import {
+  allowanceFromPrior,
+  countsForYearLimit,
+  extendsVacation,
+  hardAndSoft,
+  isPureRemoval,
+  priorUsedInWorkingYear,
+  rightStartsOn,
+  validatePeriods,
+} from "./rules";
 import type {
   BlackoutDraft,
   Candidate,
@@ -115,8 +133,8 @@ function holidayWarning(year: number, holidays: HolidayMark[]): string | null {
 }
 
 async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
-  const row = await prisma.vacationSchedule.findUnique({
-    where: { id },
+  const row = await prisma.vacationSchedule.findFirst({
+    where: { id, deletedAt: null },
     include: {
       members: { include: { user: { select: userPick } } },
       periods: { orderBy: [{ userId: "asc" }, { startYmd: "asc" }] },
@@ -128,8 +146,14 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
   const ids = row.members.map((m) => m.userId);
   if (!canReadSchedule(actor, ids)) throw new VacationError(403, "Этот график вам не доступен: вы не участник");
   const holidays = await holidaysFor(row.year);
+  // Норма года: из других графиков берём только утверждённые и не удалённые (черновики друг у друга дни не вычитают).
   const others = ids.length
-    ? await prisma.vacationPeriod.findMany({ where: { userId: { in: ids }, scheduleId: { not: row.id } }, select: { userId: true, startYmd: true, endYmd: true } })
+    ? (
+        await prisma.vacationPeriod.findMany({
+          where: { userId: { in: ids }, scheduleId: { not: row.id }, schedule: { status: "approved", deletedAt: null } },
+          select: { userId: true, startYmd: true, endYmd: true, schedule: { select: { id: true, status: true, deletedAt: true } } },
+        })
+      ).filter((p) => countsForYearLimit(p.schedule, row.id))
     : [];
   const people = row.members
     .map((m) => {
@@ -150,7 +174,7 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
         firstName: m.user.firstName,
         middleName: m.user.middleName || "",
         hireYmd,
-        allowance: 28 - priorUsed,
+        allowance: allowanceFromPrior(priorUsed),
         priorUsed,
       };
     })
@@ -198,7 +222,7 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
 /** Кадровик видит все графики, рядовой — только те, где он участник. */
 export async function listVacations(actor: SessionUser) {
   const rows = await prisma.vacationSchedule.findMany({
-    where: canManageVacations(actor) ? {} : { members: { some: { userId: actor.id } } },
+    where: canManageVacations(actor) ? { deletedAt: null } : { deletedAt: null, members: { some: { userId: actor.id } } },
     orderBy: [{ year: "desc" }, { createdAt: "desc" }],
     include: { _count: { select: { members: true, periods: true } } },
   });
@@ -293,6 +317,8 @@ export async function updateVacation(
   id: string,
   body: {
     status?: string;
+    title?: string;
+    year?: number;
     concurrencyMode?: string;
     concurrencyLimit?: number;
     approvalDeadline?: string;
@@ -302,16 +328,40 @@ export async function updateVacation(
   ip: string,
 ) {
   assertManager(actor);
-  const current = await prisma.vacationSchedule.findUnique({ where: { id }, include: { members: true, blackouts: true } });
+  const current = await prisma.vacationSchedule.findFirst({
+    where: { id, deletedAt: null },
+    include: { members: true, blackouts: true, periods: { select: { startYmd: true, endYmd: true } } },
+  });
   if (!current) throw new VacationError(404, "График не найден");
   const data: {
     status?: string;
+    title?: string;
+    year?: number;
     concurrencyMode?: string;
     concurrencyLimit?: number;
     approvalDeadline?: string;
     approvedAt?: Date | null;
     approvedById?: string;
   } = {};
+  if (body.year != null && Number(body.year) !== current.year) {
+    const year = Number(body.year);
+    if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new VacationError(400, "Укажите год");
+    const from = yearStart(year);
+    const to = scheduleEnd(year);
+    const outside = current.periods.filter((p) => p.startYmd < from || p.endYmd > to).length;
+    if (outside) throw new VacationError(400, `${outside} ч. отпуска не попадают в ${year} год. Сначала перенесите или удалите их на ленте.`);
+    const badBlackouts = current.blackouts.filter((b) => b.startYmd < from || b.endYmd > to).length;
+    if (badBlackouts) throw new VacationError(400, `Закрытые периоды (${badBlackouts}) не попадают в ${year} год. Сначала уберите их.`);
+    data.year = year;
+    // Название по умолчанию следует за годом, своё название не трогаем.
+    if (body.title === undefined && current.title === `График отпусков на ${current.year} год`) data.title = `График отпусков на ${year} год`;
+  }
+  if (body.title !== undefined) {
+    const title = String(body.title ?? "").replace(/\s+/g, " ").trim();
+    if (!title) throw new VacationError(400, "Укажите название графика");
+    if (title.length > SCHEDULE_TITLE_MAX) throw new VacationError(400, `Название не длиннее ${SCHEDULE_TITLE_MAX} символов`);
+    if (title !== current.title) data.title = title;
+  }
   if (body.status) {
     const next = asStatus(String(body.status));
     const prev = asStatus(current.status);
@@ -368,12 +418,95 @@ export async function updateVacation(
         actorId: actor.id,
         scheduleId: id,
         action: body.status ? `status:${body.status}` : "update",
-        beforeJson: JSON.stringify({ status: current.status, limit: current.concurrencyLimit, mode: current.concurrencyMode }),
+        beforeJson: JSON.stringify({
+          status: current.status,
+          title: current.title,
+          year: current.year,
+          deadline: current.approvalDeadline,
+          limit: current.concurrencyLimit,
+          mode: current.concurrencyMode,
+        }),
         afterJson: JSON.stringify({ ...data, userIds, blackouts }),
       },
     });
   });
   await audit({ userId: actor.id, action: "vacation.update", entity: "VacationSchedule", entityId: id, details: JSON.stringify(data).slice(0, 500), ip });
+  return loadView(actor, id);
+}
+
+/**
+ * Мягкое удаление графика (кадровик/админ). Части, участники и журнал остаются в БД, в журнал пишется копия частей.
+ * Удалённый график не виден в списке, не открывается и не участвует в норме года. Утверждённый — только с точным названием.
+ */
+export async function deleteVacation(actor: SessionUser, id: string, body: { confirmTitle?: string }, ip: string) {
+  assertManager(actor);
+  const row = await prisma.vacationSchedule.findFirst({
+    where: { id, deletedAt: null },
+    include: { members: { select: { userId: true } }, periods: { orderBy: [{ userId: "asc" }, { startYmd: "asc" }] } },
+  });
+  if (!row) throw new VacationError(404, "График не найден");
+  const status = asStatus(row.status);
+  const check = scheduleDeleteCheck(status, row.title, body?.confirmTitle);
+  if (!check.ok) throw new VacationError(409, check.message, { needsTitle: true, title: row.title });
+  const snapshot = {
+    title: row.title,
+    year: row.year,
+    status: row.status,
+    deadline: row.approvalDeadline,
+    limit: row.concurrencyLimit,
+    mode: row.concurrencyMode,
+    userIds: row.members.map((m) => m.userId),
+    periods: row.periods.map((p) => ({ id: p.id, userId: p.userId, start: p.startYmd, end: p.endYmd, agreed: p.agreedEarly, source: p.source })),
+  };
+  await prisma.$transaction(async (tx) => {
+    const res = await tx.vacationSchedule.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: new Date(), deletedById: actor.id } });
+    if (res.count !== 1) throw new VacationError(409, "График уже удалён");
+    await tx.vacationChange.create({
+      data: { scheduleId: id, actorId: actor.id, action: "delete", beforeJson: JSON.stringify(snapshot), afterJson: JSON.stringify({ deleted: true }) },
+    });
+  });
+  await audit({
+    userId: actor.id,
+    action: "vacation.delete",
+    entity: "VacationSchedule",
+    entityId: id,
+    details: `${row.title} (${status}), частей ${row.periods.length}, сотрудников ${row.members.length}`,
+    ip,
+  });
+  return { ok: true as const, id, periods: row.periods.length, members: row.members.length };
+}
+
+/** Удалённые графики — только кадровику/админу, для восстановления. */
+export async function listDeletedVacations(actor: SessionUser) {
+  if (!canManageVacations(actor)) return [];
+  const rows = await prisma.vacationSchedule.findMany({
+    where: { deletedAt: { not: null } },
+    orderBy: { deletedAt: "desc" },
+    take: 50,
+    include: { _count: { select: { members: true, periods: true } } },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    year: r.year,
+    title: r.title,
+    status: asStatus(r.status),
+    deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
+    members: r._count.members,
+    periods: r._count.periods,
+  }));
+}
+
+export async function restoreVacation(actor: SessionUser, id: string, ip: string) {
+  assertManager(actor);
+  const row = await prisma.vacationSchedule.findFirst({ where: { id, deletedAt: { not: null } }, select: { id: true, title: true, deletedAt: true } });
+  if (!row) throw new VacationError(404, "Удалённый график не найден");
+  await prisma.$transaction(async (tx) => {
+    await tx.vacationSchedule.update({ where: { id }, data: { deletedAt: null, deletedById: "" } });
+    await tx.vacationChange.create({
+      data: { scheduleId: id, actorId: actor.id, action: "restore", beforeJson: JSON.stringify({ deletedAt: row.deletedAt?.toISOString() }), afterJson: "" },
+    });
+  });
+  await audit({ userId: actor.id, action: "vacation.restore", entity: "VacationSchedule", entityId: id, details: row.title, ip });
   return loadView(actor, id);
 }
 
@@ -419,6 +552,9 @@ export async function saveUserPeriods(
       incoming = incoming.map((p) => (p.startYmd < right ? { ...p, agreedEarly: true } : p));
     }
   }
+  const before = view.periods.filter((p) => p.userId === userId);
+  // Удаление части не блокируется правилами: дней и людей в отпуске становится только меньше.
+  const removal = isPureRemoval(before, incoming);
   const nextAll = [...view.periods.filter((p) => p.userId !== userId), ...incoming];
   const violations = validatePeriods(
     {
@@ -433,10 +569,11 @@ export async function saveUserPeriods(
     userId,
   );
   const { hard, soft } = hardAndSoft(violations);
-  if (hard.length && !body.allowInvalid) throw new VacationError(400, hard[0].message, { violations });
   if (body.allowInvalid && !manager) throw new VacationError(403, "Сохранить с нарушениями может только кадровик");
-  if (soft.length && !body.confirmSoft && !body.allowInvalid) throw new VacationError(409, soft[0].message, { violations, needsConfirm: true });
-  const before = view.periods.filter((p) => p.userId === userId);
+  if (!removal) {
+    if (hard.length && !body.allowInvalid) throw new VacationError(400, hard[0].message, { violations });
+    if (soft.length && !body.confirmSoft && !body.allowInvalid) throw new VacationError(409, soft[0].message, { violations, needsConfirm: true });
+  }
   await prisma.$transaction(async (tx) => {
     await tx.vacationPeriod.deleteMany({ where: { scheduleId: id, userId } });
     if (incoming.length) {
@@ -456,7 +593,7 @@ export async function saveUserPeriods(
         scheduleId: id,
         actorId: actor.id,
         targetUserId: userId,
-        action: "periods",
+        action: removal ? "periods:remove" : "periods",
         beforeJson: dumpPeriods(before),
         afterJson: dumpPeriods(incoming),
       },
@@ -471,7 +608,7 @@ export async function saveUserPeriods(
     ip,
   });
   const fresh = await loadView(actor, id);
-  return { view: fresh, violations: body.allowInvalid ? violations : [] };
+  return { view: fresh, violations: body.allowInvalid || removal ? violations : [] };
 }
 
 export async function proposeVacation(actor: SessionUser, id: string, ip: string) {
