@@ -6,7 +6,9 @@ import { monthStartOverflow, ownerPeople, simultaneousPeaks } from "./owner-find
 import {
   allowanceFromPrior,
   counterText,
+  dayOffSet,
   endForVacationDays,
+  extendsVacation,
   measurePeriod,
   priorUsedInWorkingYear,
   rightStartsOn,
@@ -209,3 +211,76 @@ test("таблица владельца: стаж, 14 дней, сумма и п
 function span(userId: string, startYmd: string, endYmd: string): PeriodDraft {
   return { userId, startYmd, endYmd };
 }
+
+/**
+ * Справочник Holiday 2027 как в проде (ymd, kind, dayOff; shortMinutes модулю отпусков не нужен).
+ * Переносы (kind = "transfer") — нерабочие дни для табеля, но по ст. 120 ТК РФ отпуск не продлевают.
+ */
+const PROD_2027: HolidayMark[] = [
+  ...["01", "02", "03", "04", "05", "06", "07", "08"].map((d) => ({ ymd: `2027-01-${d}`, kind: "federal", dayOff: true })),
+  { ymd: "2027-02-20", kind: "workday_override", dayOff: false },
+  { ymd: "2027-02-22", kind: "transfer", dayOff: true },
+  { ymd: "2027-02-23", kind: "federal", dayOff: true },
+  { ymd: "2027-03-08", kind: "federal", dayOff: true },
+  { ymd: "2027-04-30", kind: "short_day", dayOff: false },
+  { ymd: "2027-05-01", kind: "federal", dayOff: true },
+  { ymd: "2027-05-03", kind: "transfer", dayOff: true },
+  { ymd: "2027-05-09", kind: "federal", dayOff: true },
+  { ymd: "2027-05-10", kind: "transfer", dayOff: true },
+  { ymd: "2027-06-11", kind: "short_day", dayOff: false },
+  { ymd: "2027-06-12", kind: "federal", dayOff: true },
+  { ymd: "2027-06-14", kind: "transfer", dayOff: true },
+  { ymd: "2027-11-03", kind: "short_day", dayOff: false },
+  { ymd: "2027-11-04", kind: "federal", dayOff: true },
+  { ymd: "2027-11-05", kind: "transfer", dayOff: true },
+  { ymd: "2027-12-31", kind: "transfer", dayOff: true },
+];
+
+test("ст. 120: 08.02–23.02.2027 = 15 дней отпуска (22.02 — перенос, входит; 23.02 — праздник, продлевает)", () => {
+  // 16 календарных дней: 08.02–21.02 (14) + 22.02 (перенос, обычный день отпуска) = 15; 23.02 (ст. 112) не входит.
+  const m = measurePeriod("2027-02-08", "2027-02-23", PROD_2027);
+  assert.deepEqual(m, { vacationDays: 15, holidayDays: 1, calendarDays: 16 });
+  // 15 дней с 08.02 заканчиваются 22.02; 16 дней — 24.02 (23.02 пропускается).
+  assert.equal(endForVacationDays("2027-02-08", 15, PROD_2027), "2027-02-22");
+  assert.equal(endForVacationDays("2027-02-08", 16, PROD_2027), "2027-02-24");
+});
+
+test("ст. 120: перенесённые выходные 2027 не продлевают отпуск", () => {
+  for (const ymd of ["2027-02-22", "2027-05-03", "2027-05-10", "2027-06-14", "2027-11-05", "2027-12-31"]) {
+    assert.deepEqual(measurePeriod(ymd, ymd, PROD_2027), { vacationDays: 1, holidayDays: 0, calendarDays: 1 }, ymd);
+    assert.equal(dayOffSet(PROD_2027).has(ymd), false, ymd);
+  }
+  // Без kind (фикстуры, старые данные) решает список ст. 112: 22.02 в нём нет.
+  assert.equal(extendsVacation({ ymd: "2027-02-22", dayOff: true }), false);
+  // Ошибочно помеченный federal на дату вне ст. 112 тоже не продлевает.
+  assert.equal(extendsVacation({ ymd: "2027-02-22", kind: "federal", dayOff: true }), false);
+  assert.equal(endForVacationDays("2027-02-22", 1, PROD_2027), "2027-02-22");
+});
+
+test("ст. 120: 23.02 и 08.03 продлевают отпуск (с kind и без)", () => {
+  assert.deepEqual(measurePeriod("2027-02-23", "2027-02-23", PROD_2027), { vacationDays: 0, holidayDays: 1, calendarDays: 1 });
+  assert.deepEqual(measurePeriod("2027-03-01", "2027-03-14", PROD_2027), { vacationDays: 13, holidayDays: 1, calendarDays: 14 });
+  assert.equal(endForVacationDays("2027-03-01", 14, PROD_2027), "2027-03-15");
+  assert.equal(extendsVacation({ ymd: "2027-02-23", dayOff: true }), true);
+  assert.equal(extendsVacation({ ymd: "2027-03-08", dayOff: true }), true);
+  assert.equal(extendsVacation({ ymd: "2027-03-08", kind: "federal", dayOff: false }), false);
+});
+
+test("ст. 120: январь 1–8 продлевает, май/июнь/ноябрь — только сами праздники", () => {
+  assert.deepEqual(measurePeriod("2027-01-01", "2027-01-14", PROD_2027), { vacationDays: 6, holidayDays: 8, calendarDays: 14 });
+  assert.equal(endForVacationDays("2026-12-28", 14, PROD_2027), "2027-01-18");
+  // 01.05, 09.05 продлевают; 03.05, 10.05 (переносы) входят в отпуск.
+  assert.deepEqual(measurePeriod("2027-05-01", "2027-05-14", PROD_2027), { vacationDays: 12, holidayDays: 2, calendarDays: 14 });
+  assert.deepEqual(measurePeriod("2027-06-07", "2027-06-20", PROD_2027), { vacationDays: 13, holidayDays: 1, calendarDays: 14 });
+  assert.deepEqual(measurePeriod("2027-11-01", "2027-11-14", PROD_2027), { vacationDays: 13, holidayDays: 1, calendarDays: 14 });
+  assert.deepEqual(measurePeriod("2027-12-18", "2027-12-31", PROD_2027), { vacationDays: 14, holidayDays: 0, calendarDays: 14 });
+});
+
+test("ст. 120: рабочая суббота и сокращённые дни на длину не влияют, справочник не меняется", () => {
+  const before = JSON.stringify(PROD_2027);
+  for (const ymd of ["2027-02-20", "2027-04-30", "2027-06-11", "2027-11-03"]) {
+    assert.deepEqual(measurePeriod(ymd, ymd, PROD_2027), { vacationDays: 1, holidayDays: 0, calendarDays: 1 }, ymd);
+  }
+  assert.equal(JSON.stringify(PROD_2027), before);
+  assert.equal(dayOffSet(PROD_2027).size, 14);
+});

@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { MONTH_NOM, addDays, addMonths, daysInclusive, fmtRu, timelineDays } from "@/lib/vacation/dates";
 import { applyGesture, midpoint, movedPeriod, resizedPeriod, snapDays, type Gesture } from "@/lib/vacation/gestures";
-import { counterText, hardAndSoft, validatePeriods, vacationDaysOf } from "@/lib/vacation/rules";
+import { counterText, dayOffSet, hardAndSoft, validatePeriods, vacationDaysOf } from "@/lib/vacation/rules";
 import { BLOCK_TITLE, type HolidayMark, type PeriodDraft, type VacationPerson, type Violation } from "@/lib/vacation/types";
 
 export const DAY_W = 22;
@@ -47,7 +47,8 @@ export function VacationGantt({
 }) {
   const days = useMemo(() => timelineDays(year), [year]);
   const index = useMemo(() => new Map(days.map((d, i) => [d, i])), [days]);
-  const off = useMemo(() => new Set(holidays.filter((h) => h.dayOff).map((h) => h.ymd)), [holidays]);
+  // Красным — только праздники ст. 112, которые продлевают отпуск; перенесённый выходной красным не красим.
+  const off = useMemo(() => dayOffSet(holidays), [holidays]);
   const holidayTitle = useMemo(() => new Map(holidays.map((h) => [h.ymd, h.title || "Праздник"])), [holidays]);
   const blackDays = useMemo(() => {
     const map = new Map<string, Blackout>();

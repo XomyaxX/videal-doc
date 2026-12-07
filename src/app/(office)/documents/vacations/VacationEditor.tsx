@@ -90,7 +90,7 @@ export function VacationEditor({ initial }: { initial: VacationView }) {
             <Button variant="secondary" onClick={() => setImportOpen(true)}>Загрузить документ</Button>
           </>
         ) : null}
-        <Button href={`/api/vacations/${view.id}/xlsx`} variant="secondary">Скачать xlsx</Button>
+        {view.meCanExport ? <Button href={`/api/vacations/${view.id}/xlsx`} variant="secondary">Скачать xlsx</Button> : null}
         <Button href={`/api/vacations/${view.id}/pdf`} variant="secondary">Скачать PDF</Button>
         <Button href={`/api/vacations/${view.id}/pdf?inline=1`} variant="ghost">Печать</Button>
       </div>
