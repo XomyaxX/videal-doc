@@ -12,7 +12,7 @@ export default async function HolidaysPage() {
     <div>
       <PageHeader title="Праздники" subtitle="Производственный календарь: выходные, переносы, корпоративные даты и поздравления" />
       <HolidaysAdmin
-        rows={rows.map((r) => ({ id: r.id, ymd: r.ymd, title: r.title, kind: r.kind, dayOff: r.dayOff, greet: r.greet, greetText: r.greetText || "" }))}
+        rows={rows.map((r) => ({ id: r.id, ymd: r.ymd, title: r.title, kind: r.kind, dayOff: r.dayOff, greet: r.greet, greetText: r.greetText || "", shortMinutes: r.shortMinutes }))}
       />
     </div>
   );
