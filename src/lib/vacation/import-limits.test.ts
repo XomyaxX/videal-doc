@@ -23,6 +23,30 @@ test("строк больше лимита → 413", () => {
   assert.ok(!r.ok && r.status === 413);
 });
 
+test("csv ровно 2000 строк: с завершающим переводом строки и без — принимается, 2001 — 413", () => {
+  assert.equal(checkTextRows("x\n".repeat(IMPORT_MAX_ROWS)).ok, true);
+  assert.equal(checkTextRows("x\r\n".repeat(IMPORT_MAX_ROWS)).ok, true);
+  assert.equal(checkTextRows(Array(IMPORT_MAX_ROWS).fill("x").join("\n")).ok, true);
+  const over = checkTextRows("x\n".repeat(IMPORT_MAX_ROWS + 1));
+  assert.ok(!over.ok && over.status === 413);
+  const overNoTail = checkTextRows(Array(IMPORT_MAX_ROWS + 1).fill("x").join("\n"));
+  assert.ok(!overNoTail.ok && overNoTail.status === 413);
+});
+
+test("xlsx на 2001 строку не обрезается молча, а отклоняется как csv; 2000 — принимается", async () => {
+  async function rowsXlsx(n: number): Promise<Buffer> {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("L");
+    for (let i = 0; i < n; i++) ws.addRow([`Иванов ${i}`, "монтажёр", "01.02.2020", "01.04-14.04"]);
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+  const okText = await textFromXlsx(await rowsXlsx(IMPORT_MAX_ROWS));
+  assert.equal(checkTextRows(okText).ok, true);
+  const overText = await textFromXlsx(await rowsXlsx(IMPORT_MAX_ROWS + 1));
+  const over = checkTextRows(overText);
+  assert.ok(!over.ok && over.status === 413 && /2000/.test(over.error));
+});
+
 test("xlsx: нормальный проходит, не-zip и 21 лист — отказ", async () => {
   const buf = await smallXlsx();
   assert.equal(checkXlsxZip(buf).ok, true);

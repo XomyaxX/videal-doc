@@ -28,7 +28,8 @@ export async function textFromXlsx(buf: Buffer): Promise<string> {
   if (!ws) return "";
   const lines: string[] = [];
   ws.eachRow((row) => {
-    if (lines.length >= IMPORT_MAX_ROWS) return;
+    // Не обрезаем молча: строка сверх лимита остаётся, и checkTextRows отклоняет файл («Больше 2000 строк»), как csv.
+    if (lines.length > IMPORT_MAX_ROWS) return;
     const values = (row.values as ExcelJS.CellValue[]).slice(1).map(cellText);
     const line = values.join(";").replace(/;+$/g, "");
     if (line.trim()) lines.push(line);
