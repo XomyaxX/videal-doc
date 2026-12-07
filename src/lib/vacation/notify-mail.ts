@@ -50,7 +50,7 @@ export function formatOwnDates(periods: PeriodDraft[], holidays: HolidayMark[] =
   return mine
     .map((p) => {
       const days = measurePeriod(p.startYmd, p.endYmd, holidays).vacationDays;
-      return `${fmtRu(p.startYmd)} – ${fmtRu(p.endYmd)} (${days} дн.)`;
+      return `${fmtRu(p.startYmd)} – ${fmtRu(p.endYmd)} (${days} дн.)`;
     })
     .join("; ");
 }

@@ -48,7 +48,7 @@ test("в письме при approved есть свои даты и строка
     kind: "approved",
     year: 2027,
     name: "Иванов Т. Т.",
-    dates: "01.06.2027 – 14.06.2027 (14 дн.)",
+    dates: "01.06.2027 – 14.06.2027 (14 дн.)",
     link: "https://example.test/documents/vacations/s1",
   });
   assert.match(copy.body, /ознакомьтесь под подпись у кадровика/i);
@@ -66,6 +66,8 @@ test("formatOwnDates не подмешивает чужие периоды", () 
   );
   assert.match(text, /01\.06\.2027/);
   assert.doesNotMatch(text, /01\.07\.2027/);
+  assert.match(text, /14\u00A0дн\./);
+  assert.doesNotMatch(text, /14 дн/);
 });
 
 test("сбой SMTP не валит доставку: статус уже можно считать изменённым", async () => {
