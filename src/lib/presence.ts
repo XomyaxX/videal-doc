@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "./prisma";
 import { officeClock, officeYmd } from "./dates";
+import { earlyOutCutoff, officeDayEndMinutes } from "./holiday-days";
 import { notify } from "./notify";
 import { activeSuspension, suspendedMarkError, suspendedUserIds } from "./suspension";
 
@@ -437,12 +438,13 @@ export async function markOut(opts: {
     data: { userId: opts.userId, ymd: clock.ymd, kind: "out", ip: opts.ip, detail: opts.source },
   });
   const leave = await onApprovedLeave(opts.userId, clock.ymd);
-  if (!leave && clock.weekdayWork && clock.minutes < OUT_EARLY_BEFORE) {
+  // Предпраздничный сокращённый день: порог и конец дня раньше на shortMinutes (17:45 → 16:45, 18:00 → 17:00).
+  if (!leave && clock.weekdayWork && clock.minutes < earlyOutCutoff(clock.ymd, OUT_EARLY_BEFORE)) {
     await raiseFlag({
       userId: opts.userId,
       ymd: clock.ymd,
       kind: "early_out",
-      minutes: 18 * 60 - clock.minutes,
+      minutes: officeDayEndMinutes(clock.ymd) - clock.minutes,
       detail: opts.source,
     });
   }

@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, ErrorText, Field, Input, Select } from "@/components/ui";
+import { SHORT_MINUTES_MAX, SHORT_MINUTES_MIN, shortDayMinutesError } from "@/lib/holiday-input";
 
-type Row = { id: string; ymd: string; title: string; kind: string; dayOff: boolean; greet: boolean; greetText: string };
+type Row = { id: string; ymd: string; title: string; kind: string; dayOff: boolean; greet: boolean; greetText: string; shortMinutes: number };
 
 const KIND_LABEL: Record<string, string> = {
   federal: "Гос. праздник",
@@ -12,9 +13,10 @@ const KIND_LABEL: Record<string, string> = {
   regional: "Региональный",
   corporate: "Корпоративный",
   workday_override: "Рабочий день (перенос)",
+  short_day: "Сокращённый день (предпраздничный)",
 };
 
-const empty = { ymd: "", title: "", kind: "federal", dayOff: true, greet: true, greetText: "" };
+const empty = { ymd: "", title: "", kind: "federal", dayOff: true, greet: true, greetText: "", shortMinutes: 0 };
 
 export function HolidaysAdmin({ rows }: { rows: Row[] }) {
   const router = useRouter();
@@ -43,6 +45,11 @@ export function HolidaysAdmin({ rows }: { rows: Row[] }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    const shortErr = shortDayMinutesError(form.kind, form.shortMinutes);
+    if (shortErr) {
+      setError(shortErr);
+      return;
+    }
     const ok = form.id
       ? await call(`/api/holidays/${form.id}`, "PATCH", form)
       : await call("/api/holidays", "POST", form);
@@ -64,7 +71,13 @@ export function HolidaysAdmin({ rows }: { rows: Row[] }) {
               value={form.kind}
               onChange={(e) => {
                 const kind = e.target.value;
-                setForm({ ...form, kind, dayOff: kind === "workday_override" ? false : kind === "corporate" ? false : form.dayOff });
+                setForm({
+                  ...form,
+                  kind,
+                  dayOff: kind === "workday_override" || kind === "corporate" || kind === "short_day" ? false : form.dayOff,
+                  greet: kind === "short_day" ? false : form.greet,
+                  shortMinutes: kind === "short_day" && !form.shortMinutes ? 60 : form.shortMinutes,
+                });
               }}
             >
               {Object.entries(KIND_LABEL).map(([k, v]) => (
@@ -74,6 +87,16 @@ export function HolidaysAdmin({ rows }: { rows: Row[] }) {
           </Field>
           <Field label="Свой текст поздравления (необязательно, {Имя}, {Праздник})">
             <Input value={form.greetText} onChange={(e) => setForm({ ...form, greetText: e.target.value })} />
+          </Field>
+          <Field label={`Сокращение рабочего дня, мин (предпраздничный день — 60; для сокращённого дня ${SHORT_MINUTES_MIN}–${SHORT_MINUTES_MAX}; 0 — полный день)`}>
+            <Input
+              type="number"
+              min={form.kind === "short_day" ? SHORT_MINUTES_MIN : 0}
+              max={SHORT_MINUTES_MAX}
+              step={1}
+              value={String(form.shortMinutes)}
+              onChange={(e) => setForm({ ...form, shortMinutes: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+            />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.dayOff} onChange={(e) => setForm({ ...form, dayOff: e.target.checked })} /> Выходной (нерабочий день)
@@ -117,7 +140,7 @@ export function HolidaysAdmin({ rows }: { rows: Row[] }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted">
-                <th className="py-1">Дата</th><th>Название</th><th>Тип</th><th>Выходной</th><th>Поздр.</th><th />
+                <th className="py-1">Дата</th><th>Название</th><th>Тип</th><th>Выходной</th><th>Сокр.</th><th>Поздр.</th><th />
               </tr>
             </thead>
             <tbody>
@@ -127,6 +150,7 @@ export function HolidaysAdmin({ rows }: { rows: Row[] }) {
                   <td>{r.title}</td>
                   <td>{KIND_LABEL[r.kind] || r.kind}</td>
                   <td>{r.dayOff ? "да" : "нет"}</td>
+                  <td>{!r.dayOff && r.shortMinutes > 0 ? `−${r.shortMinutes} мин` : "—"}</td>
                   <td>{r.greet ? "да" : "—"}</td>
                   <td className="whitespace-nowrap text-right">
                     <button type="button" className="text-navy underline" onClick={() => setForm({ ...r })}>изменить</button>{" "}

@@ -103,8 +103,13 @@ export const HR_SUBMITTABLE_STATUSES = ["draft", "signed", "rework"] as const;
 /** Статусы, из которых руководитель может принять, отклонить или вернуть заявление. */
 export const HR_DECIDABLE_STATUSES = ["review"] as const;
 
+/** Виды заявлений-отпусков: согласованное заявление можно отозвать до начала периода (payload.from). */
+export const HR_REVOCABLE_AFTER_ACCEPT_TYPES = ["vacation", "unpaid_leave", "study_leave"] as const;
+
+export const HR_WITHDRAW_STARTED_ERROR = "Отпуск уже начался — отозвать согласованное заявление нельзя";
+
 export function hrStatusUpdateConflict(action: "withdraw" | "submit" | "decide"): string {
-  if (action === "withdraw") return "Отозвать можно только заявление на рассмотрении";
+  if (action === "withdraw") return "Отозвать можно только заявление на рассмотрении или согласованный отпуск до его начала";
   if (action === "submit") return "Отправить можно только черновик, подписанное или возвращённое заявление";
   return "Решение можно принять только по заявлению на рассмотрении";
 }
@@ -157,18 +162,57 @@ export function isResignShortNotice(lastDay: string, now = new Date()): boolean 
 
 export const RESIGN_SHORT_NOTICE_HINT = "по согласованию с работодателем";
 
-/** Автор может отозвать только своё заявление в статусе review. */
+/** Согласованный отпуск, который ещё не начался (сегодня по Omsk строго раньше payload.from). */
+export function isAcceptedLeaveNotStarted(
+  row: { type: string; status: string; payloadJson?: string | null },
+  now = new Date(),
+): boolean {
+  if (row.status !== "accepted") return false;
+  if (!(HR_REVOCABLE_AFTER_ACCEPT_TYPES as readonly string[]).includes(row.type)) return false;
+  let from = "";
+  try {
+    const p = JSON.parse(row.payloadJson || "{}") as Record<string, unknown>;
+    from = String(p.from || "").trim();
+  } catch {
+    return false;
+  }
+  if (!isOfficeYmd(from)) return false;
+  return officeYmd(now) < from;
+}
+
+/**
+ * Статусы, из которых можно отозвать заявление сейчас, исходя из НАБЛЮДАЕМОГО статуса строки.
+ * review — как раньше; accepted — только отпуск до начала. Условный update идёт ровно по наблюдаемому статусу,
+ * поэтому гонка «отзыв ↔ accept» по-прежнему даёт одного победителя.
+ */
+export function hrWithdrawFromStatuses(
+  row: { type: string; status: string; payloadJson?: string | null },
+  now = new Date(),
+): readonly string[] {
+  if ((HR_REVOCABLE_STATUSES as readonly string[]).includes(row.status)) return HR_REVOCABLE_STATUSES;
+  if (isAcceptedLeaveNotStarted(row, now)) return ["accepted"];
+  return [];
+}
+
+/** Автор может отозвать своё заявление в review, а согласованный отпуск — до начала периода. */
 export function revokeHrGuard(
   actorId: string,
-  row: { authorId: string; status: string },
+  row: { authorId: string; status: string; type?: string; payloadJson?: string | null },
+  now = new Date(),
 ): { ok: true } | { ok: false; status: 403 | 409; error: string } {
   if (actorId !== row.authorId) {
     return { ok: false, status: 403, error: "Нельзя отозвать чужое заявление" };
   }
-  if (!(HR_REVOCABLE_STATUSES as readonly string[]).includes(row.status)) {
-    return { ok: false, status: 409, error: hrStatusUpdateConflict("withdraw") };
+  if (hrWithdrawFromStatuses({ type: row.type || "", status: row.status, payloadJson: row.payloadJson }, now).length) {
+    return { ok: true };
   }
-  return { ok: true };
+  if (
+    row.status === "accepted" &&
+    (HR_REVOCABLE_AFTER_ACCEPT_TYPES as readonly string[]).includes(row.type || "")
+  ) {
+    return { ok: false, status: 409, error: HR_WITHDRAW_STARTED_ERROR };
+  }
+  return { ok: false, status: 409, error: hrStatusUpdateConflict("withdraw") };
 }
 
 export function validateHrPayload(

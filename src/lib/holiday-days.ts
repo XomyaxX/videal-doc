@@ -2,7 +2,15 @@
  * Pure (client-safe) holiday lookup. Built-in list (ТК РФ ст.112, 2026) + server cache
  * filled from DB table Holiday by src/lib/holidays.ts.
  */
-export type HolidayInfo = { ymd: string; title: string; kind: string; dayOff: boolean; greet: boolean };
+export type HolidayInfo = {
+  ymd: string;
+  title: string;
+  kind: string;
+  dayOff: boolean;
+  greet: boolean;
+  /** Сокращение рабочего дня в минутах (ТК РФ ст. 95). Нет поля / 0 — полный день. */
+  shortMinutes?: number;
+};
 
 const BUILTIN: HolidayInfo[] = [
   ...["01", "02", "03", "04", "05", "06", "08"].map((d) => ({
@@ -52,4 +60,54 @@ export function isOfficeWorkday(ymd: string) {
   if (h && h.kind === "workday_override" && !h.dayOff) return true;
   if (h && h.dayOff) return false;
   return isoDow(ymd) <= 5;
+}
+
+/** Полный рабочий день офиса, минуты (8 ч при 40-часовой неделе). */
+export const OFFICE_DAY_MINUTES = 8 * 60;
+/** Конец рабочего дня офиса, минуты от полуночи (18:00). */
+export const OFFICE_DAY_END = 18 * 60;
+/** Потолок сокращения дня (защита от опечаток в справочнике). */
+export const MAX_SHORT_MINUTES = 120;
+
+/**
+ * Сокращение рабочего дня (предпраздничный день, ТК РФ ст. 95), минуты.
+ * Только для рабочего дня офиса: в выходной / праздник — 0. Без данных — 0 (старое поведение).
+ * Рабочая суббота может быть одновременно сокращённой: kind=workday_override + shortMinutes.
+ */
+export function officeShortMinutes(ymd: string) {
+  if (!isOfficeWorkday(ymd)) return 0;
+  const m = Math.round(Number(cache.get(ymd)?.shortMinutes ?? 0));
+  return Number.isFinite(m) && m > 0 ? Math.min(m, MAX_SHORT_MINUTES) : 0;
+}
+
+/** Норма рабочего дня офиса в минутах: 0 в нерабочий день, 480 − сокращение в рабочий. */
+export function officeWorkMinutes(ymd: string) {
+  return isOfficeWorkday(ymd) ? OFFICE_DAY_MINUTES - officeShortMinutes(ymd) : 0;
+}
+
+/** Конец рабочего дня с учётом сокращения (18:00 → 17:00 в предпраздничный день). */
+export function officeDayEndMinutes(ymd: string) {
+  return OFFICE_DAY_END - officeShortMinutes(ymd);
+}
+
+/** Порог «ушёл раньше»: базовый порог (17:45) минус сокращение дня (→ 16:45). */
+export function earlyOutCutoff(ymd: string, base: number) {
+  return base - officeShortMinutes(ymd);
+}
+
+/** Норма месяца «YYYY-MM» (40-часовая пятидневка): рабочие дни, минуты, сокращённые дни. */
+export function officeMonthNorm(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const out = { workdays: 0, minutes: 0, shortDays: [] as string[] };
+  if (!y || !m) return out;
+  for (let d = 1; d <= 31; d++) {
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCMonth() !== m - 1) break;
+    const ymd = dt.toISOString().slice(0, 10);
+    if (!isOfficeWorkday(ymd)) continue;
+    out.workdays += 1;
+    out.minutes += officeWorkMinutes(ymd);
+    if (officeShortMinutes(ymd) > 0) out.shortDays.push(ymd);
+  }
+  return out;
 }
