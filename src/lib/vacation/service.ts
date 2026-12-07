@@ -350,6 +350,7 @@ export async function updateVacation(
     approvedNotifiedAt?: Date;
   } = {};
   let mailKind: "collecting" | "approved" | null = null;
+  let expectedStatus: string | null = null;
   if (body.year != null && Number(body.year) !== current.year) {
     const year = Number(body.year);
     if (!Number.isInteger(year) || year < 2020 || year > 2100) throw new VacationError(400, "Укажите год");
@@ -372,6 +373,7 @@ export async function updateVacation(
   if (body.status) {
     const next = asStatus(String(body.status));
     const prev = asStatus(current.status);
+    expectedStatus = prev;
     if (!STATUS_FLOW[prev].includes(next)) throw new VacationError(400, "Такой переход статуса не предусмотрен");
     data.status = next;
     if (next === "approved") {
@@ -411,7 +413,21 @@ export async function updateVacation(
     }
   }
   await prisma.$transaction(async (tx) => {
-    await tx.vacationSchedule.update({ where: { id }, data });
+    if (expectedStatus != null) {
+      const where: {
+        id: string;
+        deletedAt: null;
+        status: string;
+        collectingNotifiedAt?: null;
+        approvedNotifiedAt?: null;
+      } = { id, deletedAt: null, status: expectedStatus };
+      if (mailKind === "collecting") where.collectingNotifiedAt = null;
+      if (mailKind === "approved") where.approvedNotifiedAt = null;
+      const claimed = await tx.vacationSchedule.updateMany({ where, data });
+      if (claimed.count !== 1) throw new VacationError(409, "График уже изменили, обновите страницу");
+    } else {
+      await tx.vacationSchedule.update({ where: { id }, data });
+    }
     if (userIds) {
       await tx.vacationMember.deleteMany({ where: { scheduleId: id, userId: { notIn: userIds } } });
       await tx.vacationPeriod.deleteMany({ where: { scheduleId: id, userId: { notIn: userIds } } });

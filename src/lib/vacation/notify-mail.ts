@@ -87,7 +87,7 @@ function escapeHtml(s: string) {
 }
 
 export type DeliverDeps = {
-  notify: (opts: { userId: string; title: string; body?: string; link?: string }) => Promise<unknown>;
+  notify: (opts: { userId: string; title: string; body?: string; link?: string; skipMail?: boolean }) => Promise<unknown>;
   sendMail: (opts: { to: string; subject: string; text: string; html?: string }) => Promise<{ ok: boolean; error?: string }>;
   siteUrl: (path: string) => string;
   env?: Record<string, string | undefined>;
@@ -115,12 +115,13 @@ export async function deliverVacationTransition(
   const log = deps.log || ((msg, err) => console.error(msg, err || ""));
   const link = deps.siteUrl(`/documents/vacations/${opts.scheduleId}`);
   const holidays = opts.holidays || [];
+  const mailedTo = new Set<string>();
   for (const member of opts.members) {
     if (!isActiveMember(member)) continue;
     const dates = formatOwnDates(member.periods.filter((p) => p.userId === member.userId), holidays);
     const copy = vacationMailCopy({ kind: opts.kind, year: opts.year, name: member.name, dates, link });
     try {
-      await deps.notify({ userId: member.userId, title: copy.title, body: copy.body, link: `/documents/vacations/${opts.scheduleId}` });
+      await deps.notify({ userId: member.userId, title: copy.title, body: copy.body, link: `/documents/vacations/${opts.scheduleId}`, skipMail: true });
       result.inbox += 1;
     } catch (e) {
       result.failed += 1;
@@ -130,9 +131,14 @@ export async function deliverVacationTransition(
       result.skippedMail += 1;
       continue;
     }
+    const addr = member.email.trim().toLowerCase();
+    if (mailedTo.has(addr)) continue;
     try {
       const sent = await deps.sendMail({ to: member.email, subject: copy.subject, text: copy.text, html: copy.html });
-      if (sent.ok) result.mailed += 1;
+      if (sent.ok) {
+        result.mailed += 1;
+        mailedTo.add(addr);
+      }
       else {
         result.failed += 1;
         log("vacation.notify.mail", sent.error);
