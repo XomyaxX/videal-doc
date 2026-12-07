@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getVacation } from "@/lib/vacation/service";
 import { vacationWorkbook } from "@/lib/vacation/xlsx";
+import { canManageVacations } from "@/lib/vacation/access";
 import { vacationJson } from "../../http";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -10,6 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(_req: NextRequest, ctx: Ctx) {
   const session = await getSession();
   if (!session) return new NextResponse("Нужно войти", { status: 401 });
+  if (!canManageVacations(session.user)) return NextResponse.json({ error: "Выгрузка Т-7 доступна кадровику" }, { status: 403 });
   try {
     const { id } = await ctx.params;
     const view = await getVacation(session.user, id);

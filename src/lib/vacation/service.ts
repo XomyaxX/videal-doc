@@ -4,7 +4,7 @@ import { fullName } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { suspendedUserIds } from "@/lib/suspension";
 import type { SessionUser } from "@/lib/types";
-import { canManageVacations, employeeMayEditStatus, preselectHired, STATUS_FLOW } from "./access";
+import { canManageVacations, canReadSchedule, employeeMayEditStatus, preselectHired, redactViewForMember, STATUS_FLOW } from "./access";
 import { approvalDeadline, isYmd } from "./dates";
 import { matchEmployeeName, type MatchPerson } from "./match";
 import { parseScheduleText, type ParsedRow } from "./parse";
@@ -125,8 +125,9 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
     },
   });
   if (!row) throw new VacationError(404, "График не найден");
-  const holidays = await holidaysFor(row.year);
   const ids = row.members.map((m) => m.userId);
+  if (!canReadSchedule(actor, ids)) throw new VacationError(403, "Этот график вам не доступен: вы не участник");
+  const holidays = await holidaysFor(row.year);
   const others = ids.length
     ? await prisma.vacationPeriod.findMany({ where: { userId: { in: ids }, scheduleId: { not: row.id } }, select: { userId: true, startYmd: true, endYmd: true } })
     : [];
@@ -156,7 +157,7 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
   const manager = canManageVacations(actor);
   const status = asStatus(row.status);
-  return {
+  const view: VacationView = {
     id: row.id,
     year: row.year,
     title: row.title,
@@ -190,10 +191,13 @@ async function loadView(actor: SessionUser, id: string): Promise<VacationView> {
     })),
     holidayWarning: holidayWarning(row.year, holidays),
   };
+  return manager ? view : redactViewForMember(view, actor.id);
 }
 
-export async function listVacations() {
+/** Кадровик видит все графики, рядовой — только те, где он участник. */
+export async function listVacations(actor: SessionUser) {
   const rows = await prisma.vacationSchedule.findMany({
+    where: canManageVacations(actor) ? {} : { members: { some: { userId: actor.id } } },
     orderBy: [{ year: "desc" }, { createdAt: "desc" }],
     include: { _count: { select: { members: true, periods: true } } },
   });
