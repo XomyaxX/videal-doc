@@ -2,7 +2,7 @@ import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/rendere
 import type { Style } from "@react-pdf/types";
 import path from "path";
 import { fmtRu } from "./dates";
-import type { AckSheet } from "./ack-data";
+import { ACK_OFFICER_LINE, type AckSheet } from "./ack-data";
 
 const fontDir = path.join(/* turbopackIgnore: true */ process.cwd(), "src", "fonts");
 Font.register({
@@ -96,7 +96,7 @@ export function VacationAckDocument({ sheet }: { sheet: AckSheet }) {
             </View>
           ))}
         </View>
-        <Text style={s.officer}>Ответственный (кадровик): ____ / ____ / дата</Text>
+        <Text style={s.officer}>{ACK_OFFICER_LINE}</Text>
         <Text style={s.pageNo} fixed render={({ pageNumber, totalPages }) => `стр. ${pageNumber} из ${totalPages}`} />
       </Page>
     </Document>

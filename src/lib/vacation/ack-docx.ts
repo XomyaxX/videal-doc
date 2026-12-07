@@ -1,5 +1,5 @@
 import { fmtRu } from "./dates";
-import type { AckSheet } from "./ack-data";
+import { ACK_OFFICER_LINE, type AckSheet } from "./ack-data";
 import { packDocx, wCell, wRow, wTable, wText } from "./docx-zip";
 
 // A4 content width 9360 dxa. Подпись и дата — отдельные столбцы, без наложений в шапке.
@@ -37,6 +37,6 @@ export async function ackDocx(sheet: AckSheet): Promise<Buffer> {
       ),
     )
     .join("");
-  const officer = wText("Ответственный (кадровик): ____ / ____ / дата", { after: 0 });
+  const officer = wText(ACK_OFFICER_LINE, { after: 0 });
   return packDocx(head + wTable(header + rows) + wText("", { after: 240 }) + officer);
 }

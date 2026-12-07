@@ -49,6 +49,8 @@ test("уволенные не входят в лист ознакомления"
   assert.equal(sheet.rows.length, 1);
   assert.equal(sheet.rows[0].name, "Активный А. А.");
   assert.match(sheet.rows[0].periodsText, /01\.06\.2027/);
+  assert.match(sheet.rows[0].periodsText, /14\u00A0дн\./);
+  assert.doesNotMatch(sheet.rows[0].periodsText, /14 дн/);
   assert.doesNotMatch(sheet.rows.map((r) => r.name).join(" "), /Уволенный|Удалённый/);
   assert.equal(sheet.orgName, "ООО «Видеаль Медиа»");
   assert.equal(sheet.docNumber, "ГО-2027");
@@ -71,6 +73,7 @@ test("DOCX листа: отдельные столбцы подписи и да�
   assert.match(xml, />Дата</);
   assert.doesNotMatch(xml, /С графиком ознакомлен/);
   assert.doesNotMatch(xml, /Подпись, дата/);
-  assert.match(xml, /Ответственный \(кадровик\): ____ \/ ____ \/ дата/);
+  assert.match(xml, /Ответственный \(кадровик\): _{20} \/ _{20} \/ дата/);
+  assert.doesNotMatch(xml, /кадровик\): ____ \//);
   assert.match(xml, /Александров-Макетный Константин Геннадьевич/);
 });

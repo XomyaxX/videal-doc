@@ -13,6 +13,10 @@ export type AckRow = {
   periodsText: string;
 };
 
+/** Длинные линии подписи кадровика (PDF и DOCX). */
+export const ACK_OFFICER_LINE =
+  "Ответственный (кадровик): ____________________ / ____________________ / дата";
+
 export type AckSheet = {
   year: number;
   orgName: string;
@@ -34,7 +38,7 @@ export function formatAckPeriods(periods: PeriodDraft[], holidays: HolidayMark[]
   return parts
     .map((p) => {
       const days = measurePeriod(p.startYmd, p.endYmd, holidays).vacationDays;
-      return `${fmtRu(p.startYmd)} – ${fmtRu(p.endYmd)} (${days} дн.)`;
+      return `${fmtRu(p.startYmd)} – ${fmtRu(p.endYmd)} (${days} дн.)`;
     })
     .join("; ");
 }
