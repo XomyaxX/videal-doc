@@ -11,7 +11,7 @@ export async function refreshHolidays(force = false) {
   try {
     const rows = await prisma.holiday.findMany();
     setHolidayCache(
-      rows.filter((r) => !r.deletedAt).map((r) => ({ ymd: r.ymd, title: r.title, kind: r.kind, dayOff: r.dayOff, greet: r.greet })),
+      rows.filter((r) => !r.deletedAt).map((r) => ({ ymd: r.ymd, title: r.title, kind: r.kind, dayOff: r.dayOff, greet: r.greet, shortMinutes: r.shortMinutes })),
       rows.filter((r) => r.deletedAt).map((r) => r.ymd),
     );
     loadedAt = Date.now();
