@@ -39,6 +39,7 @@ export function VacationGantt({
   mode,
   actorId,
   canEditUser,
+  canSaveInvalid = false,
   onCommit,
 }: {
   year: number;
@@ -50,7 +51,9 @@ export function VacationGantt({
   mode: "simultaneous" | "month_start";
   actorId: string;
   canEditUser: (userId: string) => boolean;
-  onCommit: (userId: string, periods: PeriodDraft[], confirmSoft: boolean) => Promise<CommitResult>;
+  /** Кадровик/админ: в окне нарушения можно сохранить как есть (сервер проверяет право сам). */
+  canSaveInvalid?: boolean;
+  onCommit: (userId: string, periods: PeriodDraft[], confirmSoft: boolean, allowInvalid?: boolean) => Promise<CommitResult>;
 }) {
   const days = useMemo(() => timelineDays(year), [year]);
   const index = useMemo(() => new Map(days.map((d, i) => [d, i])), [days]);
@@ -63,7 +66,7 @@ export function VacationGantt({
     return map;
   }, [blackouts, days]);
   const [selected, setSelected] = useState(actorId);
-  const [tool, setTool] = useState<"move" | "cut">("move");
+  const [tool, setTool] = useState<"move" | "cut" | "erase">("move");
   const [hover, setHover] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; start: string; end: string } | null>(null);
   const [previewFor, setPreviewFor] = useState(periods);
@@ -136,14 +139,16 @@ export function VacationGantt({
     const current = periods.find((p) => p.id === periodId);
     if (!current) return;
     const userId = current.userId;
-    const violations = validatePeriods(ruleInput(applied.periods), userId);
+    // Удаление части правилами не блокируется: дней и людей в отпуске становится только меньше (сервер так же).
+    const removal = gesture.kind === "delete";
+    const violations = removal ? [] : validatePeriods(ruleInput(applied.periods), userId);
     const { hard, soft } = hardAndSoft(violations);
     const mine = applied.periods.filter((p) => p.userId === userId);
     if (hard.length) {
       setDragging(false);
       requestAnimationFrame(() => {
         setPreview(null);
-        setPopup({ kind: "hard", violations: hard });
+        setPopup({ kind: "hard", violations: hard, pending: { userId, periods: mine } });
       });
       return;
     }
@@ -161,12 +166,12 @@ export function VacationGantt({
     if (!res.ok) {
       setPreview(null);
       const again = hardAndSoft(res.violations);
-      setPopup({ kind: again.hard.length ? "hard" : "soft", violations: res.violations, pending: again.soft.length ? { userId, periods: mine } : undefined });
+      setPopup({ kind: again.hard.length ? "hard" : "soft", violations: res.violations, pending: { userId, periods: mine } });
     }
   }
 
   function beginDrag(e: ReactPointerEvent<HTMLElement>, period: PeriodDraft & { id: string }, edge: "move" | "start" | "end") {
-    if (!canEditUser(period.userId) || busy) return;
+    if (!canEditUser(period.userId) || busy || tool === "erase") return;
     if (tool === "cut" && edge === "move") return;
     e.preventDefault();
     e.stopPropagation();
@@ -236,6 +241,23 @@ export function VacationGantt({
     }
   }
 
+  async function saveInvalid() {
+    if (popup?.kind !== "hard" || !popup.pending) return;
+    const pending = popup.pending;
+    setPopup(null);
+    setBusy(true);
+    const res = await onCommit(pending.userId, pending.periods, false, true);
+    setBusy(false);
+    if (!res.ok) setPopup({ kind: "hard", violations: res.violations });
+  }
+
+  function erase(period: PeriodDraft & { id: string }) {
+    if (!canEditUser(period.userId) || busy) return;
+    const shown = displayOf(period, preview);
+    if (typeof window !== "undefined" && !window.confirm(`Удалить часть отпуска ${fmtRu(shown.startYmd)}–${fmtRu(shown.endYmd)}?`)) return;
+    void commit(period.id, { kind: "delete" });
+  }
+
   async function confirmSoft() {
     if (popup?.kind !== "soft" || !popup.pending) return;
     const pending = popup.pending;
@@ -288,6 +310,9 @@ export function VacationGantt({
           </button>
           <button type="button" className={`rounded-xl border px-3 py-2 text-sm ${tool === "cut" ? "border-navy bg-navy text-white" : "border-line bg-card"}`} onClick={() => setTool("cut")} data-testid="vac-scissors">
             Ножницы
+          </button>
+          <button type="button" className={`rounded-xl border px-3 py-2 text-sm ${tool === "erase" ? "border-bad bg-bad text-white" : "border-line bg-card"}`} onClick={() => setTool("erase")} data-testid="vac-erase" title="Щёлкните по полоске, чтобы удалить часть отпуска">
+            Удалить часть
           </button>
         </div>
       </div>
@@ -389,12 +414,15 @@ export function VacationGantt({
                           width: barW,
                           background: bad ? "#9f1239" : own ? "#8a6a2f" : "#1e3a5f",
                         }}
-                        onPointerDown={(e) => beginDrag(e, period, "move")}
+                        onPointerDown={(e) => {
+                          if (tool !== "erase") beginDrag(e, period, "move");
+                        }}
                         onDoubleClick={(e) => {
                           if (canEditUser(period.userId)) splitAt(period, e.clientX, e.currentTarget);
                         }}
                         onClick={(e) => {
                           if (tool === "cut" && canEditUser(period.userId)) splitAt(period, e.clientX, e.currentTarget);
+                          if (tool === "erase") erase(period);
                         }}
                         onKeyDown={(e) => onKey(e, period)}
                         onFocus={() => setSelected(person.userId)}
@@ -416,7 +444,7 @@ export function VacationGantt({
           {tip.text}
         </div>
       ) : null}
-      <p className="mt-2 text-xs text-muted">Масштаб «Год» — весь год на ширину экрана; «Квартал» и «Месяц» крупнее, ленту можно прокрутить. Стрелки двигают свою полоску, Shift меняет конец, Alt — начало, S режет пополам, M склеивает с соседней, Delete убирает часть. Двойной щелчок тоже режет.</p>
+      <p className="mt-2 text-xs text-muted">Масштаб «Год» — весь год на ширину экрана; «Квартал» и «Месяц» крупнее, ленту можно прокрутить. Стрелки двигают свою полоску, Shift меняет конец, Alt — начало, S режет пополам, M склеивает с соседней, Delete или «Удалить часть» убирает часть. Двойной щелчок тоже режет.</p>
       {popup ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation">
           <div role="dialog" aria-modal="true" aria-labelledby="vac-block-title" className="vd-vac-pop w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl" data-testid="vac-popup">
@@ -432,6 +460,11 @@ export function VacationGantt({
               <button type="button" className="rounded-xl border border-line px-4 py-2" onClick={() => setPopup(null)}>
                 {popup.kind === "hard" ? "Понятно" : "Отмена"}
               </button>
+              {popup.kind === "hard" && canSaveInvalid && popup.pending ? (
+                <button type="button" className="rounded-xl border border-bad px-4 py-2 text-bad" onClick={() => void saveInvalid()} data-testid="vac-save-invalid">
+                  Сохранить с нарушениями (кадровик)
+                </button>
+              ) : null}
               {popup.kind === "soft" ? (
                 <button type="button" className="rounded-xl bg-navy px-4 py-2 text-white" onClick={() => void confirmSoft()} data-testid="vac-agree">
                   Всё равно, по соглашению сторон
