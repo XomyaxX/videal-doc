@@ -146,9 +146,9 @@ export class DesignSync {
     const aw = this.provider?.awareness;
     if (!aw || !this.o.onPeerDrags) return;
     const out: DragState[] = [];
-    aw.getStates().forEach((st, clientId) => {
+    aw.getStates().forEach((st: { drag?: unknown }, clientId: number) => {
       if (clientId === aw.clientID) return;
-      const d = validDrag((st as { drag?: unknown }).drag);
+      const d = validDrag(st.drag);
       if (d) out.push(d);
     });
     const key = JSON.stringify(out);
