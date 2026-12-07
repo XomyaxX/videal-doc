@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { contentDisposition } from "@/lib/http/content-disposition";
 import { vacationPdf } from "@/lib/vacation/pdf";
 import { getVacation } from "@/lib/vacation/service";
 import { vacationJson } from "../../http";
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="vacation-${view.year}.pdf"`,
+        "Content-Disposition": contentDisposition(`vacation-${view.year}.pdf`, inline ? "inline" : "attachment"),
       },
     });
   } catch (e) {

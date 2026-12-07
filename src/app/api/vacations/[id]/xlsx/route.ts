@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getVacation } from "@/lib/vacation/service";
 import { vacationWorkbook } from "@/lib/vacation/xlsx";
+import { contentDisposition } from "@/lib/http/content-disposition";
 import { canManageVacations } from "@/lib/vacation/access";
 import { vacationJson } from "../../http";
 
@@ -20,7 +21,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="vacation-${view.year}.xlsx"`,
+        "Content-Disposition": contentDisposition(`vacation-${view.year}.xlsx`),
       },
     });
   } catch (e) {

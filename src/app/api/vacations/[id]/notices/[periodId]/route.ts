@@ -6,6 +6,7 @@ import { renderVacationNotice123Pdf } from "@/lib/pdf/render";
 import { canManageVacations } from "@/lib/vacation/access";
 import { canExportNotice123, notice123Doc } from "@/lib/vacation/notice-123";
 import { notice123Docx } from "@/lib/vacation/notice-123-docx";
+import { contentDisposition } from "@/lib/http/content-disposition";
 import { isActiveMember } from "@/lib/vacation/notify-mail";
 import { getVacation } from "@/lib/vacation/service";
 import { vacationJson } from "../../../http";
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       return new NextResponse(new Uint8Array(buf), {
         headers: {
           "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "Content-Disposition": `attachment; filename="vacation-notice-${doc.docNumber}.docx"`,
+          "Content-Disposition": contentDisposition(`vacation-notice-${doc.docNumber}.docx`),
         },
       });
     }
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="vacation-notice-${doc.docNumber}.pdf"`,
+        "Content-Disposition": contentDisposition(`vacation-notice-${doc.docNumber}.pdf`, inline ? "inline" : "attachment"),
       },
     });
   } catch (e) {

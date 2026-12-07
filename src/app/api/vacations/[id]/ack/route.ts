@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { renderVacationAckPdf } from "@/lib/pdf/render";
 import { buildAckSheet, canExportAck } from "@/lib/vacation/ack-data";
 import { ackDocx } from "@/lib/vacation/ack-docx";
+import { contentDisposition } from "@/lib/http/content-disposition";
 import { canManageVacations } from "@/lib/vacation/access";
 import { getVacation } from "@/lib/vacation/service";
 import { vacationJson } from "../../http";
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       return new NextResponse(new Uint8Array(buf), {
         headers: {
           "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "Content-Disposition": `attachment; filename="vacation-ack-${view.year}.docx"`,
+          "Content-Disposition": contentDisposition(`vacation-ack-${sheet.docNumber}.docx`),
         },
       });
     }
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="vacation-ack-${view.year}.pdf"`,
+        "Content-Disposition": contentDisposition(`vacation-ack-${sheet.docNumber}.pdf`, inline ? "inline" : "attachment"),
       },
     });
   } catch (e) {
