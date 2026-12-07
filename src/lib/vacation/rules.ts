@@ -106,6 +106,34 @@ export function priorUsedInWorkingYear(opts: {
   return n;
 }
 
+/**
+ * Какие графики входят в «другие графики этого рабочего года» для нормы 28 дней (ст. 115 ТК РФ).
+ * Учитываются только утверждённые и не удалённые, кроме текущего. Черновик, сбор пожеланий и согласование —
+ * ещё не отпуск: несколько черновиков на один год не вычитают дни друг у друга.
+ */
+export function countsForYearLimit(
+  schedule: { id: string; status: string; deletedAt?: Date | string | null },
+  currentScheduleId: string,
+): boolean {
+  return schedule.id !== currentScheduleId && schedule.status === "approved" && !schedule.deletedAt;
+}
+
+/**
+ * Изменение — только удаление частей: каждая оставшаяся часть совпадает с прежней, частей стало меньше.
+ * Удаление не добавляет дней и не увеличивает число людей в отпуске, поэтому правила его не блокируют
+ * (оставшиеся нарушения подсвечиваются на ленте).
+ */
+export function isPureRemoval(before: PeriodDraft[], next: PeriodDraft[]): boolean {
+  if (next.length >= before.length) return false;
+  const left = before.map((p) => `${p.startYmd}|${p.endYmd}`);
+  for (const p of next) {
+    const i = left.indexOf(`${p.startYmd}|${p.endYmd}`);
+    if (i < 0) return false;
+    left.splice(i, 1);
+  }
+  return true;
+}
+
 type RuleInput = {
   year: number;
   holidays: HolidayMark[];

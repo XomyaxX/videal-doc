@@ -3,12 +3,14 @@ import { requireUser } from "@/lib/auth";
 import { Button, Card, Empty, PageHeader, Pill } from "@/components/ui";
 import { canManageVacations, STATUS_LABEL } from "@/lib/vacation/access";
 import { fmtRu } from "@/lib/vacation/dates";
-import { listVacations } from "@/lib/vacation/service";
+import { listDeletedVacations, listVacations } from "@/lib/vacation/service";
+import { DeletedSchedules, ScheduleRowActions } from "./ScheduleDialogs";
 
 export default async function VacationListPage() {
   const user = await requireUser();
   const rows = await listVacations(user);
   const manage = canManageVacations(user);
+  const deleted = manage ? await listDeletedVacations(user) : [];
   return (
     <div>
       <PageHeader
@@ -21,22 +23,24 @@ export default async function VacationListPage() {
       ) : (
         <div className="space-y-3">
           {rows.map((row) => (
-            <Link key={row.id} href={`/documents/vacations/${row.id}`}>
-              <Card className="hover:border-gold">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="font-serif text-xl text-navy">{row.title}</div>
-                    <div className="mt-1 text-sm text-muted">
-                      {row.members} сотр. · {row.periods} частей · дедлайн {fmtRu(row.approvalDeadline)} · {row.concurrencyMode === "simultaneous" ? `до ${row.concurrencyLimit} одновременно` : `до ${row.concurrencyLimit} начал в месяце`}
-                    </div>
+            <Card key={row.id} className="hover:border-gold">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <Link href={`/documents/vacations/${row.id}`} className="min-w-0 flex-1">
+                  <div className="font-serif text-xl text-navy">{row.title}</div>
+                  <div className="mt-1 text-sm text-muted">
+                    {row.members} сотр. · {row.periods} частей · дедлайн {fmtRu(row.approvalDeadline)} · {row.concurrencyMode === "simultaneous" ? `до ${row.concurrencyLimit} одновременно` : `до ${row.concurrencyLimit} начал в месяце`}
                   </div>
+                </Link>
+                <div className="flex flex-wrap items-center gap-2">
                   <Pill tone={row.status === "approved" ? "ok" : row.status === "review" ? "warn" : "wait"}>{STATUS_LABEL[row.status]}</Pill>
+                  {manage ? <ScheduleRowActions schedule={row} /> : null}
                 </div>
-              </Card>
-            </Link>
+              </div>
+            </Card>
           ))}
         </div>
       )}
+      {manage ? <DeletedSchedules rows={deleted} /> : null}
     </div>
   );
 }

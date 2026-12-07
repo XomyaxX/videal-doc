@@ -8,6 +8,7 @@ import { fmtRu } from "@/lib/vacation/dates";
 import { OWNER_SCHEDULE_2027 } from "@/lib/vacation/fixture";
 import type { ImportPreviewRow, PeriodDraft, VacationView } from "@/lib/vacation/types";
 import { VacationGantt } from "./VacationGantt";
+import { DeleteScheduleDialog, EditScheduleDialog, type ScheduleSummary } from "./ScheduleDialogs";
 
 export function VacationEditor({ initial }: { initial: VacationView }) {
   const router = useRouter();
@@ -17,6 +18,27 @@ export function VacationEditor({ initial }: { initial: VacationView }) {
   const [notes, setNotes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [scheduleDialog, setScheduleDialog] = useState<null | "edit" | "delete">(null);
+  const summary: ScheduleSummary = {
+    id: view.id,
+    year: view.year,
+    title: view.title,
+    status: view.status,
+    approvalDeadline: view.approvalDeadline,
+    concurrencyMode: view.concurrencyMode,
+    concurrencyLimit: view.concurrencyLimit,
+    members: view.people.length,
+    periods: periods.length,
+  };
+
+  async function reload() {
+    router.refresh();
+    const fresh = await fetch(`/api/vacations/${view.id}`).then((r) => r.json());
+    if (fresh?.id) {
+      setView(fresh);
+      setPeriods(fresh.periods);
+    }
+  }
 
   async function call(url: string, method: string, body?: unknown) {
     setBusy(true);
@@ -37,12 +59,7 @@ export function VacationEditor({ initial }: { initial: VacationView }) {
   async function setStatus(status: string) {
     const json = await call(`/api/vacations/${view.id}`, "PATCH", { status });
     if (!json) return;
-    router.refresh();
-    const fresh = await fetch(`/api/vacations/${view.id}`).then((r) => r.json());
-    if (fresh?.id) {
-      setView(fresh);
-      setPeriods(fresh.periods);
-    }
+    await reload();
   }
 
   return (
@@ -88,6 +105,8 @@ export function VacationEditor({ initial }: { initial: VacationView }) {
               Предложить график
             </Button>
             <Button variant="secondary" onClick={() => setImportOpen(true)}>Загрузить документ</Button>
+            <Button variant="secondary" onClick={() => setScheduleDialog("edit")} data-testid="vac-card-edit">Изменить график</Button>
+            <Button variant="secondary" className="text-bad" onClick={() => setScheduleDialog("delete")} data-testid="vac-card-delete">Удалить график</Button>
           </>
         ) : null}
         {view.meCanExport ? <Button href={`/api/vacations/${view.id}/xlsx`} variant="secondary">Скачать xlsx</Button> : null}
@@ -105,11 +124,12 @@ export function VacationEditor({ initial }: { initial: VacationView }) {
         mode={view.concurrencyMode}
         actorId={view.actorId}
         canEditUser={(userId) => view.meCanManage || (view.meCanEditOwn && userId === view.actorId)}
-        onCommit={async (userId, next, confirmSoft) => {
+        canSaveInvalid={view.meCanManage}
+        onCommit={async (userId, next, confirmSoft, allowInvalid) => {
           const res = await fetch(`/api/vacations/${view.id}/periods`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId, periods: next, confirmSoft }),
+            body: JSON.stringify({ userId, periods: next, confirmSoft, allowInvalid: Boolean(allowInvalid) }),
           });
           const json = (await res.json().catch(() => ({}))) as { error?: string; periods?: (PeriodDraft & { id: string })[]; violations?: { code: "range"; severity: "hard" | "soft"; userId: string; message: string }[] };
           if (!res.ok) {
@@ -136,6 +156,27 @@ export function VacationEditor({ initial }: { initial: VacationView }) {
           ))}
         </ul>
       </details>
+      {scheduleDialog === "edit" ? (
+        <EditScheduleDialog
+          schedule={summary}
+          onClose={() => setScheduleDialog(null)}
+          onSaved={() => {
+            setScheduleDialog(null);
+            void reload();
+          }}
+        />
+      ) : null}
+      {scheduleDialog === "delete" ? (
+        <DeleteScheduleDialog
+          schedule={summary}
+          onClose={() => setScheduleDialog(null)}
+          onDeleted={() => {
+            setScheduleDialog(null);
+            router.push("/documents/vacations");
+            router.refresh();
+          }}
+        />
+      ) : null}
       {importOpen ? (
         <ImportDialog
           id={view.id}
