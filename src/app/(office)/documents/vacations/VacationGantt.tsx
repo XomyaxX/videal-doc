@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { MONTH_NOM, addDays, addMonths, daysInclusive, fmtRu, timelineDays } from "@/lib/vacation/dates";
-import { SCALE_LABEL, applyGesture, dayWidthFor, midpoint, movedPeriod, pxToDay, resizedPeriod, snapDays, spanPx, type GanttScale, type Gesture } from "@/lib/vacation/gestures";
+import { SCALE_LABEL, addPeriodToUser, applyGesture, dayWidthFor, midpoint, movedPeriod, pxToDay, resizedPeriod, snapDays, spanPx, type GanttScale, type Gesture } from "@/lib/vacation/gestures";
+import { applyConfirmSoft } from "@/lib/vacation/agreed-early";
 import { counterText, dayOffSet, hardAndSoft, measurePeriod, validatePeriods, vacationDaysOf } from "@/lib/vacation/rules";
 import { BLOCK_TITLE, type HolidayMark, type PeriodDraft, type VacationPerson, type Violation } from "@/lib/vacation/types";
 
@@ -72,6 +73,7 @@ export function VacationGantt({
     setPreview(null);
   }
   const [dragging, setDragging] = useState(false);
+  const [creating, setCreating] = useState<null | { userId: string; start: string; end: string }>(null);
   const [popup, setPopup] = useState<null | { kind: "hard" | "soft"; violations: Violation[]; pending?: { userId: string; periods: PeriodDraft[] } }>(null);
   const [busy, setBusy] = useState(false);
   const dragRef = useRef<null | { id: string; originX: number; edge: "move" | "start" | "end"; period: PeriodDraft & { id: string } }>(null);
@@ -204,6 +206,74 @@ export function VacationGantt({
     host.addEventListener("pointerup", up);
   }
 
+  async function commitAdded(userId: string, draft: PeriodDraft) {
+    const applied = addPeriodToUser(periods, draft);
+    const violations = validatePeriods(ruleInput(applied), userId);
+    const { hard, soft } = hardAndSoft(violations);
+    const mine = applied.filter((p) => p.userId === userId);
+    if (hard.length) {
+      setDragging(false);
+      setCreating(null);
+      setPopup({ kind: "hard", violations: hard });
+      return;
+    }
+    if (soft.length) {
+      setDragging(false);
+      setCreating(null);
+      setPopup({ kind: "soft", violations: soft, pending: { userId, periods: mine } });
+      return;
+    }
+    setDragging(false);
+    setBusy(true);
+    const res = await onCommit(userId, mine, false);
+    setBusy(false);
+    if (!res.ok) {
+      const again = hardAndSoft(res.violations);
+      setPopup({ kind: again.hard.length ? "hard" : "soft", violations: res.violations, pending: again.soft.length ? { userId, periods: mine } : undefined });
+    }
+  }
+
+  function beginCreate(e: ReactPointerEvent<HTMLElement>, person: VacationPerson) {
+    if (!canEditUser(person.userId) || busy || tool === "cut") return;
+    const track = e.currentTarget;
+    const left = track.getBoundingClientRect().left;
+    const startIdx = pxToDay(e.clientX - left, dayWRef.current, days.length);
+    const startYmd = days[startIdx];
+    if (!startYmd) return;
+    e.preventDefault();
+    setSelected(person.userId);
+    setDragging(true);
+    setCreating({ userId: person.userId, start: startYmd, end: startYmd });
+    setTip({ x: e.clientX, y: e.clientY, text: tipText(startYmd, startYmd) });
+    const originIdx = startIdx;
+    const move = (ev: PointerEvent) => {
+      const idx = pxToDay(ev.clientX - left, dayWRef.current, days.length);
+      const a = days[Math.min(originIdx, idx)] || startYmd;
+      const b = days[Math.max(originIdx, idx)] || startYmd;
+      setCreating({ userId: person.userId, start: a, end: b });
+      setTip({ x: ev.clientX, y: ev.clientY, text: tipText(a, b) });
+    };
+    const up = (ev: PointerEvent) => {
+      const host = globalThis.window;
+      host.removeEventListener("pointermove", move);
+      host.removeEventListener("pointerup", up);
+      setTip(null);
+      const idx = pxToDay(ev.clientX - left, dayWRef.current, days.length);
+      let a = days[Math.min(originIdx, idx)] || startYmd;
+      let b = days[Math.max(originIdx, idx)] || startYmd;
+      if (a === b) {
+        const wish = addDays(a, 13);
+        const last = days[days.length - 1];
+        b = last && wish > last ? last : wish;
+      }
+      setCreating(null);
+      void commitAdded(person.userId, { userId: person.userId, startYmd: a, endYmd: b, source: "manual" });
+    };
+    const host = globalThis.window;
+    host.addEventListener("pointermove", move);
+    host.addEventListener("pointerup", up);
+  }
+
   function splitAt(period: PeriodDraft & { id: string }, clientX: number, target: HTMLElement) {
     const rect = target.getBoundingClientRect();
     const shown = displayOf(period, preview);
@@ -241,7 +311,8 @@ export function VacationGantt({
     const pending = popup.pending;
     setPopup(null);
     setBusy(true);
-    const marked = pending.periods.map((p) => ({ ...p, agreedEarly: true }));
+    const person = people.find((row) => row.userId === pending.userId);
+    const marked = applyConfirmSoft(pending.periods, person?.hireYmd);
     const res = await onCommit(pending.userId, marked, true);
     setBusy(false);
     if (!res.ok) setPopup({ kind: "hard", violations: res.violations });
@@ -351,7 +422,7 @@ export function VacationGantt({
                 >
                   <div className="truncate text-xs font-semibold text-navy">{person.name}</div>
                 </div>
-                <div className="relative" style={{ width, height: ROW_H }}>
+                <div className="relative" style={{ width, height: ROW_H }} data-testid="vac-track" data-user={person.userId} onPointerDown={(e) => beginCreate(e, person)}>
                   {days.map((d) =>
                     off.has(d) || blackDays.has(d) ? (
                       <div key={d} className={`pointer-events-none absolute inset-y-0 ${off.has(d) ? "bg-red-200/80" : "bg-stone-300/70"}`} style={{ left: (index.get(d) || 0) * dayW, width: Math.max(1, dayW) }} />
@@ -405,6 +476,20 @@ export function VacationGantt({
                       </div>
                     );
                   })}
+                  {creating && creating.userId === person.userId ? (() => {
+                    const start = index.get(creating.start);
+                    const end = index.get(creating.end);
+                    if (start == null || end == null) return null;
+                    const box = spanPx(Math.min(start, end), Math.max(start, end), dayW);
+                    return (
+                      <div
+                        className="vd-vac-bar"
+                        data-testid="vac-bar-creating"
+                        data-dragging="1"
+                        style={{ left: box.left, width: Math.max(Math.min(dayW, 4), box.width - 1), background: "#8a6a2f", pointerEvents: "none" }}
+                      />
+                    );
+                  })() : null}
                 </div>
               </div>
             );

@@ -2538,6 +2538,8 @@ model VacationSchedule {
   createdBy        User     @relation("VacationScheduleAuthor", fields: [createdById], references: [id])
   approvedAt       DateTime?
   approvedById     String   @default("")
+  collectingNotifiedAt DateTime?
+  approvedNotifiedAt   DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
   members          VacationMember[]
