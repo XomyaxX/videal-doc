@@ -10,6 +10,10 @@ import { join } from "node:path";
 import { execSync } from "node:child_process";
 import type { PrismaClient } from "@prisma/client";
 import type { SessionUser } from "../types";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { deliverVacationTransition } from "./notify-mail";
+import { notify } from "../notify";
+import { sendMail, siteUrl } from "../mail";
 
 const root = join(import.meta.dirname, "../../..");
 const dir = mkdtempSync(join(tmpdir(), "vd-vac-hotfix-"));
@@ -148,5 +152,141 @@ describe("график отпусков: хотфикс нормы года, п�
     for (const status of ["collecting", "review"]) await svc.updateVacation(hr.s, v.id, { status }, "t");
     assert.equal(await code(svc.saveUserPeriods(emp.s, v.id, { userId: emp.id, periods: [] }, "t")), 403);
     assert.equal(await code(svc.saveUserPeriods(hr.s, v.id, { userId: other.id, periods: [] }, "t")), 200);
+  });
+
+  test("два параллельных перехода draft→collecting на настоящей SQLite: один updateMany, одна рассылка, второй 409", async () => {
+    const hr = await mkUser("superadmin", "2019-01-10");
+    const emp = await prisma.user.create({
+      data: {
+        login: `t.vac-mail-${++seq}`,
+        passwordHash: "x",
+        lastName: "Почтовый",
+        firstName: "Тест",
+        middleName: "",
+        status: "active",
+        email: "qa.race@local.test",
+        mustChangePassword: false,
+        totpEnabled: false,
+        roleId,
+        hiredAt: new Date("2020-01-01T00:00:00Z"),
+      },
+    });
+    const v = await svc.createVacation(hr.s, { year: 2027, userIds: [emp.id] }, "t");
+    const mailDir = join(dir, `race-mail-${v.id}`);
+    mkdirSync(mailDir, { recursive: true });
+    const prevIntercept = process.env.MAIL_INTERCEPT_DIR;
+    const prevEnabled = process.env.VACATION_MAIL_ENABLED;
+    process.env.MAIL_INTERCEPT_DIR = mailDir;
+    process.env.VACATION_MAIL_ENABLED = "1";
+    const beforeN = await prisma.notification.count({ where: { userId: emp.id } });
+    const settled = await Promise.allSettled([
+      svc.updateVacation(hr.s, v.id, { status: "collecting" }, "t"),
+      svc.updateVacation(hr.s, v.id, { status: "collecting" }, "t"),
+    ]);
+    const ok = settled.filter((r) => r.status === "fulfilled");
+    const conflict = settled.filter((r) => r.status === "rejected" && (r.reason as { status?: number })?.status === 409);
+    assert.equal(ok.length, 1, JSON.stringify(settled.map((r) => r.status === "rejected" ? (r.reason as Error).message : "ok")));
+    assert.equal(conflict.length, 1);
+    const row = await prisma.vacationSchedule.findUniqueOrThrow({ where: { id: v.id } });
+    assert.equal(row.status, "collecting");
+    assert.ok(row.collectingNotifiedAt);
+    for (let i = 0; i < 20; i++) {
+      const n = await prisma.notification.count({ where: { userId: emp.id } });
+      const files = readdirSync(mailDir).filter((f) => f.endsWith(".json"));
+      if (n >= beforeN + 1 && files.length >= 1) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(await prisma.notification.count({ where: { userId: emp.id } }), beforeN + 1);
+    assert.equal(readdirSync(mailDir).filter((f) => f.endsWith(".json")).length, 1);
+    if (prevIntercept === undefined) delete process.env.MAIL_INTERCEPT_DIR;
+    else process.env.MAIL_INTERCEPT_DIR = prevIntercept;
+    if (prevEnabled === undefined) delete process.env.VACATION_MAIL_ENABLED;
+    else process.env.VACATION_MAIL_ENABLED = prevEnabled;
+    rmSync(mailDir, { recursive: true, force: true });
+  });
+
+  test("реальный notify: флаг off — 0 писем даже руководителю/АХО; флаг on — по одному письму на адресата, без дубля mailInboxCopy", async () => {
+    const ahoRole = await prisma.role.create({
+      data: { code: `aho-qa-${seq}`, name: "АХО", permissions: "[]" },
+    });
+    const aho = await prisma.user.create({
+      data: {
+        login: `t.vac-aho-${++seq}`,
+        passwordHash: "x",
+        lastName: "Ахов",
+        firstName: "Тест",
+        middleName: "",
+        status: "active",
+        email: "qa.aho@local.test",
+        mustChangePassword: false,
+        totpEnabled: false,
+        roleId: ahoRole.id,
+        hiredAt: new Date("2020-01-01T00:00:00Z"),
+      },
+    });
+    const emp = await prisma.user.create({
+      data: {
+        login: `t.vac-emp-${++seq}`,
+        passwordHash: "x",
+        lastName: "Сотрудников",
+        firstName: "Тест",
+        middleName: "",
+        status: "active",
+        email: "qa.emp@local.test",
+        mustChangePassword: false,
+        totpEnabled: false,
+        roleId,
+        hiredAt: new Date("2020-01-01T00:00:00Z"),
+      },
+    });
+    const empDup = await prisma.user.create({
+      data: {
+        login: `t.vac-dup-${++seq}`,
+        passwordHash: "x",
+        lastName: "Дублев",
+        firstName: "Тест",
+        middleName: "",
+        status: "active",
+        email: "qa.emp@local.test",
+        mustChangePassword: false,
+        totpEnabled: false,
+        roleId,
+        hiredAt: new Date("2020-01-01T00:00:00Z"),
+      },
+    });
+    const members = [aho, emp, empDup].map((u) => ({
+      userId: u.id,
+      email: u.email,
+      name: `${u.lastName} ${u.firstName}`,
+      status: "active",
+      deletedAt: null,
+      periods: [],
+    }));
+    const run = async (label: string, env: Record<string, string | undefined>) => {
+      const mailDir = join(dir, `real-notify-${label}`);
+      mkdirSync(mailDir, { recursive: true });
+      const prev = process.env.MAIL_INTERCEPT_DIR;
+      process.env.MAIL_INTERCEPT_DIR = mailDir;
+      const result = await deliverVacationTransition(
+        { kind: "collecting", year: 2027, scheduleId: `s-${label}`, members },
+        { env, notify, sendMail, siteUrl, log: () => {} },
+      );
+      await new Promise((r) => setTimeout(r, 50));
+      const files = readdirSync(mailDir).filter((f) => f.endsWith(".json"));
+      if (prev === undefined) delete process.env.MAIL_INTERCEPT_DIR;
+      else process.env.MAIL_INTERCEPT_DIR = prev;
+      return { result, files, mailDir };
+    };
+    const off = await run("off", {});
+    assert.equal(off.result.mailed, 0);
+    assert.equal(off.result.inbox, 3);
+    assert.equal(off.files.length, 0, `flag off must not write mail-out: ${off.files}`);
+    rmSync(off.mailDir, { recursive: true, force: true });
+
+    const on = await run("on", { VACATION_MAIL_ENABLED: "1" });
+    assert.equal(on.result.inbox, 3);
+    assert.equal(on.result.mailed, 2, "один адресат на уникальный email, без копии mailInboxCopy");
+    assert.equal(on.files.length, 2, `expected 2 intercepted letters, got ${on.files.length}`);
+    rmSync(on.mailDir, { recursive: true, force: true });
   });
 });
