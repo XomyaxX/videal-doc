@@ -8,7 +8,7 @@ export default async function VacationPage({ params }: { params: Promise<{ id: s
   const user = await requireUser();
   const { id } = await params;
   const view = await getVacation(user, id).catch((e: unknown) => {
-    if (e instanceof VacationError && e.status === 404) notFound();
+    if (e instanceof VacationError && (e.status === 404 || e.status === 403)) notFound();
     throw e;
   });
   return (

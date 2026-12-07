@@ -2,6 +2,11 @@ import ExcelJS from "exceljs";
 import { fmtRu, MONTH_NOM } from "./dates";
 import { measurePeriod } from "./rules";
 import type { VacationView } from "./types";
+import { IMPORT_MAX_ROWS, safeCell } from "./import-limits";
+
+function addSafeRow(ws: ExcelJS.Worksheet, values: unknown[]) {
+  return ws.addRow(values.map(safeCell));
+}
 
 function cellText(value: ExcelJS.CellValue): string {
   if (value == null) return "";
@@ -23,6 +28,7 @@ export async function textFromXlsx(buf: Buffer): Promise<string> {
   if (!ws) return "";
   const lines: string[] = [];
   ws.eachRow((row) => {
+    if (lines.length >= IMPORT_MAX_ROWS) return;
     const values = (row.values as ExcelJS.CellValue[]).slice(1).map(cellText);
     const line = values.join(";").replace(/;+$/g, "");
     if (line.trim()) lines.push(line);
@@ -38,7 +44,7 @@ export async function vacationWorkbook(view: VacationView, orgName: string): Pro
   ws.getCell("A1").value = "Унифицированная форма № Т-7";
   ws.getCell("A1").alignment = { horizontal: "right" };
   ws.mergeCells("A2:H2");
-  ws.getCell("A2").value = orgName || "ООО «Видеаль Медиа»";
+  ws.getCell("A2").value = safeCell(orgName || "ООО «Видеаль Медиа»");
   ws.getCell("A2").font = { bold: true, size: 14 };
   ws.mergeCells("A3:H3");
   ws.getCell("A3").value = "ГРАФИК ОТПУСКОВ";
@@ -52,7 +58,7 @@ export async function vacationWorkbook(view: VacationView, orgName: string): Pro
   for (const person of view.people) {
     const parts = view.periods.filter((p) => p.userId === person.userId);
     if (!parts.length) {
-      ws.addRow([person.department, person.position, person.name, person.personnelNumber, 0, "", "", person.hireYmd ? `приём ${fmtRu(person.hireYmd)}` : "нет даты приёма"]);
+      addSafeRow(ws, [person.department, person.position, person.name, person.personnelNumber, 0, "", "", person.hireYmd ? `приём ${fmtRu(person.hireYmd)}` : "нет даты приёма"]);
       continue;
     }
     for (const part of parts) {
@@ -63,7 +69,7 @@ export async function vacationWorkbook(view: VacationView, orgName: string): Pro
       ]
         .filter(Boolean)
         .join(", ");
-      ws.addRow([person.department, person.position, person.name, person.personnelNumber, measured.vacationDays, fmtRu(part.startYmd), fmtRu(part.endYmd), note]);
+      addSafeRow(ws, [person.department, person.position, person.name, person.personnelNumber, measured.vacationDays, fmtRu(part.startYmd), fmtRu(part.endYmd), note]);
     }
   }
   ws.columns = [{ width: 24 }, { width: 28 }, { width: 32 }, { width: 16 }, { width: 18 }, { width: 16 }, { width: 18 }, { width: 36 }];
@@ -82,7 +88,7 @@ export async function vacationWorkbook(view: VacationView, orgName: string): Pro
         .map((p) => `${fmtRu(p.startYmd).slice(0, 5)}–${fmtRu(p.endYmd).slice(0, 5)}`)
         .join(", ");
     });
-    ribbon.addRow([person.name, ...cells]);
+    addSafeRow(ribbon, [person.name, ...cells]);
   }
   ribbon.getColumn(1).width = 32;
   for (let i = 2; i <= 13; i++) ribbon.getColumn(i).width = 18;

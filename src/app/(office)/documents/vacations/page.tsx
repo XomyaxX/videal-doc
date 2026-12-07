@@ -7,7 +7,7 @@ import { listVacations } from "@/lib/vacation/service";
 
 export default async function VacationListPage() {
   const user = await requireUser();
-  const rows = await listVacations();
+  const rows = await listVacations(user);
   const manage = canManageVacations(user);
   return (
     <div>
